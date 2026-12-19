@@ -15,6 +15,11 @@ build_*/
 # Local release staging (upload as GitHub Release asset instead)
 release_staging/
 
+# Source pack downloaded from Releases / local rebuild work dirs
+spconv_win11_pack.zip
+spconv_pack_src/
+spconv_build/
+
 # Python
 __pycache__/
 *.pyc
