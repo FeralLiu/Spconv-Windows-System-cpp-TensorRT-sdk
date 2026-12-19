@@ -10,7 +10,8 @@ v1.0 release was produced from `spconv 2.3.8` without Python at runtime.
 | `build_notes.md` | Concise recipe: export → patches → configure → Ninja build → artifacts & hashes. |
 | `patch_notes.md` | What each patch changes and why (Windows path limit, nvcc arg splitting, MSVC `<numeric>`). |
 | `patches/shorten_cmake_targets.py` | Renames 777 generated `spconvlib_*` CMake targets to `o_0000..o_0776`. |
-| `patches/write_top_cmake.py` | Writes the patched top-level `CMakeLists.txt`. |
+| `patches/write_top_cmake.py` | Writes the patched top-level `CMakeLists.txt` (`--arch`, default 89). |
+| `patches/set_cuda_arch.py` | Rewrites the 441 generated `-gencode=arch=compute_89,code=sm_89` flags to the selected arch (`--arch`). |
 | `patches/add_numeric_include.py` | Adds `#include <numeric>` to `StaticAllocator__get_raw_and_check.cc`. |
 | `collect_required_headers.py` | Builds the minimal release `include/` tree from `spconv_export` (139 headers, validated against the tests). |
 | `required_headers.txt` | Sorted manifest of the 139 headers copied into the release package. |

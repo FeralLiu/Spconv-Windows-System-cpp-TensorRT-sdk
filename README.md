@@ -17,13 +17,41 @@ conv operators used by CenterPoint-style 3D detectors: `SubMConv3d`, strided
 > `spconv_win11_pack.zip` will be uploaded to the GitHub Release together with
 > the prebuilt package.
 
+The prebuilt `spconv.dll` is compiled from the **complete** exported spconv
+2.3.8 source tree: all 777 generated object libraries are linked into the DLL
+and `CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS` exports every symbol. All functions
+compiled from the exported sources are therefore available (not only the 3
+operators covered by the verification tests). The DLL targets **RTX 40 series
+(`sm_89`)**.
+
 ## Quick start A — use the prebuilt DLL
 
-Requirements: Windows 11 x64, RTX 40 GPU, VS 2022 Build Tools (MSVC x64,
-CMake, Ninja), CUDA Toolkit 11.8.
+Requirements: Windows 11 x64, RTX 40 GPU (`sm_89`), VS 2022 Build Tools
+(MSVC x64), CUDA Toolkit 11.8 (headers + `cudart.lib` for compiling).
 
 1. Extract `spconv-bare-win64-cuda11.8-sm89.zip`.
-2. Run in CMD:
+2. In your own project, add its `include\` directory and link `lib\spconv.lib`
+   + `cudart.lib`. Example (x64 Native Tools Command Prompt):
+
+```cmd
+cl /DTV_ENABLE_HARDWARE_ACC /utf-8 /DNOMINMAX /std:c++17 /MD /EHsc /O2 ^
+  /I"D:\spconv\spconv-bare-win64-cuda11.8-sm89\include" ^
+  /I"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.8\include" ^
+  my_app.cpp ^
+  /link "D:\spconv\spconv-bare-win64-cuda11.8-sm89\lib\spconv.lib" ^
+  "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.8\lib\x64\cudart.lib" ^
+  /OUT:my_app.exe
+```
+
+Runtime DLLs are not bundled: ship `spconv.dll` with `cudart64_110.dll` and
+`cublasLt64_11.dll` from CUDA 11.8 `bin\`, plus the VC++ 2015–2022 x64
+Redistributable. See [docs/api_notes.md](docs/api_notes.md).
+
+### Optional self-check: `tests\run_verify_bare.bat`
+
+This script is **optional** — it only checks that your build/test environment
+is complete and that the DLL matches the PyTorch reference on 3 operators.
+Normal use of the DLL does not need it.
 
 ```cmd
 set "SPCONV_LIB_DIR=D:\spconv\spconv-bare-win64-cuda11.8-sm89\lib"
@@ -34,9 +62,16 @@ tests\run_verify_bare.bat
 
 Expected output: `[ALL PASS] 3/3 bare spconv tests passed.`
 
-Runtime DLLs are not bundled: ship `spconv.dll` with `cudart64_110.dll` and
-`cublasLt64_11.dll` from CUDA 11.8 `bin\`, plus the VC++ 2015–2022 x64
-Redistributable. See [docs/api_notes.md](docs/api_notes.md).
+What it does:
+
+1. Locates and loads the VS 2022 x64 environment (`vcvars64.bat`)
+2. Configures CMake + Ninja into `build\` using `SPCONV_LIB_DIR`,
+   `SPCONV_INCLUDE_DIR` and `CUDA_TOOLKIT_ROOT`
+3. Compiles the 3 C++ tests in `tests\` (`test_subm.cpp`,
+   `test_spconv_s2.cpp`, `test_bias_relu.cpp`) against `spconv.lib` + `cudart.lib`
+4. Adds the `spconv.dll` directory and CUDA 11.8 `bin\` to `PATH`
+5. Runs all 3 tests, writes the full log to `tests\verify_bare_log.txt`, and
+   returns exit code `0` only if all 3 print `[PASS]`
 
 ## Quick start B — rebuild from the source pack (one-click `.sh`)
 
@@ -57,8 +92,9 @@ chmod +x build_spconv_dll.sh
 The script will:
 
 1. Extract `spconv_win11_pack.zip` to `../spconv_pack_src`
-2. Apply the 3 patches in `core/patches/` (target-name shortening, top-level
-   `CMakeLists.txt`, MSVC `<numeric>` include)
+2. Apply the patches in `core/patches/` (CMake target-name shortening,
+   top-level `CMakeLists.txt`, generated CUDA `-gencode` flags, MSVC
+   `<numeric>` include)
 3. Configure with CMake + Ninja and build `spconv.dll` (MSVC x64 + CUDA 11.8)
 4. Copy the results to:
    - `../spconv_pack_src/out/spconv.dll`
@@ -67,12 +103,21 @@ The script will:
 Useful options:
 
 ```bash
+./build_spconv_dll.sh --arch 89         # default: RTX 40 series (sm_89)
+./build_spconv_dll.sh --arch 86         # RTX 30 series (sm_86)
 ./build_spconv_dll.sh --pack /d/path/spconv_win11_pack.zip
 ./build_spconv_dll.sh --jobs 8          # limit parallel jobs
 ./build_spconv_dll.sh --clean           # re-extract from scratch
-./build_spconv_dll.sh --verify          # run the 3 accuracy tests after build
+./build_spconv_dll.sh --verify          # optional: run the 3 accuracy tests after build
 ./build_spconv_dll.sh --configure-only  # stop after CMake configure
 ```
+
+GPU architecture: the prebuilt DLL and the default source build target
+**`sm_89` (RTX 40 series)**. `--arch <N>` rewrites both
+`CMAKE_CUDA_ARCHITECTURES` in the top-level `CMakeLists.txt` and the 441
+generated `-gencode=arch=compute_XX,code=sm_XX` flags in the sub-CMakeLists.
+Examples: `--arch 86` (RTX 30), `--arch 80` (A100), `--arch 75` (RTX 20).
+CUDA 11.8 supports up to `sm_90`; RTX 50 (`sm_120`) requires CUDA 12.8+.
 
 The full build compiles ~1000 C++/CUDA targets and takes several minutes. For
 manual build steps and troubleshooting (other CUDA architectures, common

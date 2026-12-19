@@ -6,9 +6,14 @@
 #
 # Run this script in Git Bash (MSYS2) on Windows. It will:
 #   1. Extract spconv_win11_pack.zip into a work directory
-#   2. Apply the 3 Windows/MSVC patches (core/patches/*.py)
+#   2. Apply the patches in core/patches/ (CMake target names, top-level
+#      CMakeLists + GPU arch, MSVC <numeric>, generated -gencode flags)
 #   3. Configure with CMake + Ninja and build spconv.dll (MSVC x64 + CUDA 11.8)
 #   4. Copy spconv.dll / spconv.lib to <work-dir>/out/
+#
+# Default GPU architecture is 89 (RTX 40 series / sm_89). Use --arch 86 for
+# RTX 30 series, etc. Note: CUDA 11.8 supports up to sm_90; RTX 50 (sm_120)
+# requires CUDA 12.8+.
 #
 # Requirements (all on the Windows machine):
 #   - Git Bash (for this script) + Python 3 (stdlib only)
@@ -26,6 +31,7 @@ PACK=""
 WORK_DIR="${SPCONV_WORK_DIR:-$REPO_ROOT/../spconv_pack_src}"
 BUILD_DIR="${SPCONV_BUILD_DIR:-}"
 JOBS=""
+ARCH="89"
 CLEAN=0
 CONFIGURE_ONLY=0
 VERIFY=0
@@ -44,6 +50,9 @@ Options:
                        (default: ../spconv_pack_src next to the repo)
   --build-dir <dir>    CMake build directory (default: <work-dir>/build)
   --jobs <N>           Parallel build jobs (default: nproc)
+  --arch <N>           CUDA GPU architecture without dot (default: 89 = RTX 40 /
+                       sm_89; e.g. 86 = RTX 30, 80 = A100). Applied to the
+                       top-level CMakeLists and all generated -gencode flags.
   --clean              Delete the work directory before extracting
   --configure-only     Only extract + patch + configure (skip compilation)
   --verify             After building, run tests/run_verify_bare.bat
@@ -74,6 +83,7 @@ while [[ $# -gt 0 ]]; do
         --work-dir)       need_arg "$@"; WORK_DIR="$2"; shift 2 ;;
         --build-dir)      need_arg "$@"; BUILD_DIR="$2"; shift 2 ;;
         --jobs)           need_arg "$@"; JOBS="$2"; shift 2 ;;
+        --arch)           need_arg "$@"; ARCH="$2"; shift 2 ;;
         --clean)          CLEAN=1; shift ;;
         --configure-only) CONFIGURE_ONLY=1; shift ;;
         --verify)         VERIFY=1; shift ;;
@@ -185,12 +195,14 @@ if [[ -z "$JOBS" ]]; then
     JOBS="$(nproc 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-4}")"
 fi
 [[ "$JOBS" =~ ^[0-9]+$ ]] || die "--jobs must be a positive integer."
+[[ "$ARCH" =~ ^[0-9]+$ ]] || die "--arch must be a CUDA architecture number without dot (e.g. 89, 86)."
 
 echo "spconv-win-cpp-sdk one-click build"
 echo "  repo    : $REPO_ROOT"
 echo "  pack    : $PACK"
 echo "  work dir: $WORK_DIR"
 echo "  build   : $BUILD_DIR"
+echo "  CUDA arch: sm_$ARCH"
 
 # ----------------------------------------------------------------------------
 # [1/4] Extract source pack
@@ -229,17 +241,18 @@ fi
 # ----------------------------------------------------------------------------
 # [2/4] Apply the 3 patches
 # ----------------------------------------------------------------------------
-echo "[2/4] Applying Windows build patches ..."
+echo "[2/4] Applying Windows build patches (CUDA arch sm_$ARCH) ..."
 WIN_SRC="$(cygpath -m "$SRC_DIR")"
 WIN_REPO="$(cygpath -m "$REPO_ROOT")"
 
-for patch_script in shorten_cmake_targets.py write_top_cmake.py add_numeric_include.py; do
+for patch_script in shorten_cmake_targets.py write_top_cmake.py set_cuda_arch.py add_numeric_include.py; do
     [[ -f "$REPO_ROOT/core/patches/$patch_script" ]] || \
         die "Missing patch script: core/patches/$patch_script"
 done
 
 "$PYTHON_BIN" "$WIN_REPO/core/patches/shorten_cmake_targets.py" "$WIN_SRC"
-"$PYTHON_BIN" "$WIN_REPO/core/patches/write_top_cmake.py" "$WIN_SRC"
+"$PYTHON_BIN" "$WIN_REPO/core/patches/write_top_cmake.py" --arch "$ARCH" "$WIN_SRC"
+"$PYTHON_BIN" "$WIN_REPO/core/patches/set_cuda_arch.py" --arch "$ARCH" "$WIN_SRC"
 "$PYTHON_BIN" "$WIN_REPO/core/patches/add_numeric_include.py" "$WIN_SRC"
 
 # ----------------------------------------------------------------------------

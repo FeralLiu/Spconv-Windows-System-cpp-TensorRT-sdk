@@ -77,6 +77,18 @@ src/spconvlib/spconv/csrc/sparse/alloc/StaticAllocator/StaticAllocator__get_raw_
 
 ---
 
+## Patch 4 — CUDA GPU architecture (`patches/set_cuda_arch.py`, optional)
+
+The exported sources hard-code `-gencode=arch=compute_89,code=sm_89` in 441
+generated sub-`CMakeLists.txt` files. Setting only the top-level
+`CMAKE_CUDA_ARCHITECTURES` (written by `write_top_cmake.py --arch`) is not
+enough for other GPUs. `set_cuda_arch.py --arch <N>` rewrites all 441 flags to
+`compute_<N>` / `sm_<N>`. Both scripts default to `89` (RTX 40 series / sm_89)
+and are called by `../build_spconv_dll.sh --arch <N>`. CUDA 11.8 supports up
+to `sm_90`; RTX 50 (`sm_120`) needs CUDA 12.8+.
+
+---
+
 ## Build-time workarounds (not source patches)
 
 Passed on the `cmake` configure command line because CUDA 11.8 does not

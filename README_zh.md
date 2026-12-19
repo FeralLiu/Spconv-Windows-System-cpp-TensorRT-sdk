@@ -15,13 +15,39 @@ Windows x64 **纯 C++/CUDA `spconv.dll`**（spconv 2.3.8，CUDA 11.8，RTX 40 �
 
 > `spconv_win11_pack.zip` 后续会与预编译包一起上传到 GitHub Release。
 
+预编译 `spconv.dll` 由**完整**的 spconv 2.3.8 导出源码树编译而成：全部 777 个
+生成的目标库（object libraries）均已链接进 DLL，并开启
+`CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS` 导出所有符号，因此源码中编译的全部函数
+（不限于测试覆盖的 3 个算子）都可用。DLL 默认目标架构为 **RTX 40 系列
+（`sm_89`）**。
+
 ## 方式 A — 直接使用预编译 DLL
 
-环境要求：Windows 11 x64、RTX 40 显卡、VS 2022 Build Tools（MSVC x64、CMake、
-Ninja）、CUDA Toolkit 11.8。
+环境要求：Windows 11 x64、RTX 40 显卡（`sm_89`）、VS 2022 Build Tools
+（MSVC x64）、CUDA Toolkit 11.8（编译时需要头文件与 `cudart.lib`）。
 
 1. 解压 `spconv-bare-win64-cuda11.8-sm89.zip`。
-2. 在 CMD 中运行：
+2. 在自己的项目中添加其 `include\` 目录，并链接 `lib\spconv.lib` +
+   `cudart.lib`，例如（x64 Native Tools Command Prompt）：
+
+```cmd
+cl /DTV_ENABLE_HARDWARE_ACC /utf-8 /DNOMINMAX /std:c++17 /MD /EHsc /O2 ^
+  /I"D:\spconv\spconv-bare-win64-cuda11.8-sm89\include" ^
+  /I"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.8\include" ^
+  my_app.cpp ^
+  /link "D:\spconv\spconv-bare-win64-cuda11.8-sm89\lib\spconv.lib" ^
+  "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.8\lib\x64\cudart.lib" ^
+  /OUT:my_app.exe
+```
+
+运行时 DLL 不随包提供：分发时需将 `spconv.dll` 与 CUDA 11.8 `bin\` 下的
+`cudart64_110.dll`、`cublasLt64_11.dll` 放在一起，并安装 VC++ 2015–2022 x64
+运行库。详见 [docs/api_notes.md](docs/api_notes.md)。
+
+### 可选自检：`tests\run_verify_bare.bat`
+
+该脚本是**可选的**，仅用于检查本机编译/运行环境是否齐全，以及验证 DLL 与
+PyTorch 参考结果在 3 个算子上的精度；日常使用 DLL 不需要运行它。
 
 ```cmd
 set "SPCONV_LIB_DIR=D:\spconv\spconv-bare-win64-cuda11.8-sm89\lib"
@@ -32,9 +58,16 @@ tests\run_verify_bare.bat
 
 预期输出：`[ALL PASS] 3/3 bare spconv tests passed.`
 
-运行时 DLL 不随包提供：分发时需将 `spconv.dll` 与 CUDA 11.8 `bin\` 下的
-`cudart64_110.dll`、`cublasLt64_11.dll` 放在一起，并安装 VC++ 2015–2022 x64
-运行库。详见 [docs/api_notes.md](docs/api_notes.md)。
+它具体做的事：
+
+1. 自动定位并加载 VS 2022 x64 环境（`vcvars64.bat`）
+2. 使用 `SPCONV_LIB_DIR`、`SPCONV_INCLUDE_DIR`、`CUDA_TOOLKIT_ROOT`
+   在 `build\` 中配置 CMake + Ninja
+3. 编译 `tests\` 下的 3 个 C++ 测试（`test_subm.cpp`、`test_spconv_s2.cpp`、
+   `test_bias_relu.cpp`），链接 `spconv.lib` + `cudart.lib`
+4. 将 `spconv.dll` 所在目录和 CUDA 11.8 `bin\` 加入 `PATH`
+5. 依次运行 3 个测试，把完整日志写入 `tests\verify_bare_log.txt`，仅当全部
+   打印 `[PASS]` 时返回退出码 `0`
 
 ## 方式 B — 从源码包一键编译（`.sh`）
 
@@ -55,8 +88,9 @@ chmod +x build_spconv_dll.sh
 脚本会自动：
 
 1. 将 `spconv_win11_pack.zip` 解压到 `../spconv_pack_src`
-2. 应用 `core/patches/` 中的 3 个补丁（缩短 CMake 目标名、重写顶层
-   `CMakeLists.txt`、补充 MSVC 所需的 `<numeric>`）
+2. 应用 `core/patches/` 中的补丁（缩短 CMake 目标名、重写顶层
+   `CMakeLists.txt`、替换生成的 CUDA `-gencode` 架构、补充 MSVC 所需的
+   `<numeric>`）
 3. 用 CMake + Ninja 配置并编译 `spconv.dll`（MSVC x64 + CUDA 11.8）
 4. 将产物复制到：
    - `../spconv_pack_src/out/spconv.dll`
@@ -65,12 +99,21 @@ chmod +x build_spconv_dll.sh
 常用参数：
 
 ```bash
+./build_spconv_dll.sh --arch 89         # 默认：RTX 40 系列（sm_89）
+./build_spconv_dll.sh --arch 86         # RTX 30 系列（sm_86）
 ./build_spconv_dll.sh --pack /d/path/spconv_win11_pack.zip
 ./build_spconv_dll.sh --jobs 8          # 限制并行编译任务数
 ./build_spconv_dll.sh --clean           # 删除旧目录后重新解压编译
-./build_spconv_dll.sh --verify          # 编译完成后自动运行 3 个精度测试
+./build_spconv_dll.sh --verify          # 可选：编译完成后自动运行 3 个精度测试
 ./build_spconv_dll.sh --configure-only  # 仅解压、打补丁并配置 CMake
 ```
+
+GPU 架构说明：预编译 DLL 和源码默认编译架构均为 **`sm_89`（RTX 40 系列）**。
+`--arch <N>` 会同时修改顶层 `CMakeLists.txt` 中的 `CMAKE_CUDA_ARCHITECTURES`
+以及 441 个子 `CMakeLists.txt` 中生成的
+`-gencode=arch=compute_XX,code=sm_XX` 编译选项。例如 `--arch 86`（RTX 30）、
+`--arch 80`（A100）、`--arch 75`（RTX 20）。CUDA 11.8 最高支持 `sm_90`；
+RTX 50 系列（`sm_120`）需要 CUDA 12.8+。
 
 完整编译约 1000 个 C++/CUDA 目标，需要数分钟。手动编译步骤、其他 CUDA 架构
 说明及常见问题见 [docs/build_guide_win11.md](docs/build_guide_win11.md)。
