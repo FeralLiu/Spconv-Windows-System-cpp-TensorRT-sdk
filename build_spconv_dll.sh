@@ -55,7 +55,7 @@ Options:
                        top-level CMakeLists and all generated -gencode flags.
   --clean              Delete the work directory before extracting
   --configure-only     Only extract + patch + configure (skip compilation)
-  --verify             After building, run tests/run_verify_bare.bat
+  --verify             Optional: after building, run tests/run_verify_bare.bat
   -h, --help           Show this help
 
 Environment overrides:
@@ -239,7 +239,7 @@ fi
     die "Unexpected pack layout: missing spconv_export/src/CMakeLists.txt under $WORK_DIR"
 
 # ----------------------------------------------------------------------------
-# [2/4] Apply the 3 patches
+# [2/4] Apply patches
 # ----------------------------------------------------------------------------
 echo "[2/4] Applying Windows build patches (CUDA arch sm_$ARCH) ..."
 WIN_SRC="$(cygpath -m "$SRC_DIR")"
