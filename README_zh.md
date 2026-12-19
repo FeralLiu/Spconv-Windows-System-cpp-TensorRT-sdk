@@ -10,7 +10,8 @@ Windows x64 **纯 C++/CUDA `spconv.dll`**（spconv 2.3.8，CUDA 11.8，RTX 40 �
 
 | 资产 | 说明 |
 | :--- | :--- |
-| `spconv-bare-win64-cuda11.8-sm89.zip` | **预编译包**：`bin/spconv.dll`、`lib/spconv.lib`、最小 `include/`（139 个头文件），可直接使用。 |
+| `spconv-bare-win64-cuda11.8-sm89.zip` | **预编译包（RTX 40 / sm_89）**：`bin/spconv.dll`、`lib/spconv.lib`、最小 `include/`（139 个头文件），可直接使用。 |
+| `spconv-bare-win64-cuda11.8-sm86.zip` | **预编译包（RTX 30 / sm_86）**：结构相同，使用 `--arch 86` 编译。 |
 | `spconv_win11_pack.zip` | **源码包**：在 Ubuntu 中导出的 spconv 2.3.8 C++/CUDA 源码，配合 `build_spconv_dll.sh` 可从零重新编译 `spconv.dll`。 |
 
 > `spconv_win11_pack.zip` 后续会与预编译包一起上传到 GitHub Release。
@@ -18,8 +19,8 @@ Windows x64 **纯 C++/CUDA `spconv.dll`**（spconv 2.3.8，CUDA 11.8，RTX 40 �
 预编译 `spconv.dll` 由**完整**的 spconv 2.3.8 导出源码树编译而成：全部 777 个
 生成的目标库（object libraries）均已链接进 DLL，并开启
 `CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS` 导出所有符号，因此源码中编译的全部函数
-（不限于测试覆盖的 3 个算子）都可用。DLL 默认目标架构为 **RTX 40 系列
-（`sm_89`）**。
+（不限于测试覆盖的 3 个算子）都可用。预编译包目标架构为 **RTX 40 系列
+（`sm_89`）** 与 **RTX 30 系列（`sm_86`）**。
 
 ## 方式 A — 直接使用预编译 DLL
 

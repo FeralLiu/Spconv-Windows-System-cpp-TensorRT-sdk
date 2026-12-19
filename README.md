@@ -11,7 +11,8 @@ conv operators used by CenterPoint-style 3D detectors: `SubMConv3d`, strided
 
 | Asset | Description |
 | :--- | :--- |
-| `spconv-bare-win64-cuda11.8-sm89.zip` | **Prebuilt** `bin/spconv.dll`, `lib/spconv.lib`, minimal `include/` (139 headers). Use directly. |
+| `spconv-bare-win64-cuda11.8-sm89.zip` | **Prebuilt (RTX 40 / sm_89)**: `bin/spconv.dll`, `lib/spconv.lib`, minimal `include/` (139 headers). Use directly. |
+| `spconv-bare-win64-cuda11.8-sm86.zip` | **Prebuilt (RTX 30 / sm_86)**: same layout, built with `--arch 86`. |
 | `spconv_win11_pack.zip` | **Source pack** exported from spconv 2.3.8 on Ubuntu. Used by `build_spconv_dll.sh` to rebuild `spconv.dll` from source. |
 
 > `spconv_win11_pack.zip` will be uploaded to the GitHub Release together with
@@ -21,8 +22,8 @@ The prebuilt `spconv.dll` is compiled from the **complete** exported spconv
 2.3.8 source tree: all 777 generated object libraries are linked into the DLL
 and `CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS` exports every symbol. All functions
 compiled from the exported sources are therefore available (not only the 3
-operators covered by the verification tests). The DLL targets **RTX 40 series
-(`sm_89`)**.
+operators covered by the verification tests). The prebuilt packages target
+**RTX 40 series (`sm_89`)** and **RTX 30 series (`sm_86`)**.
 
 ## Quick start A — use the prebuilt DLL
 
