@@ -1,0 +1,32 @@
+Third-Party Notices
+===================
+
+This repository distributes build outputs and verification scripts derived from
+the following open-source projects. Their original licenses apply.
+
+1. spconv (Sparse Convolution library)
+   - Upstream: https://github.com/traveller59/spconv
+   - Version used: 2.3.8 (exported C++/CUDA AOT sources under spconv_export/)
+   - License: Apache License 2.0
+   - Copyright: Yan Yan (Traveller59) and contributors
+
+2. cumm / tensorview
+   - Upstream: https://github.com/traveller59/cumm
+   - Included via spconv; headers under include/tensorview and
+     include/spconvlib/cumm.
+   - License: Apache License 2.0
+   - Copyright: Yan Yan (Traveller59) and contributors
+
+3. PyTorch
+   - Upstream: https://github.com/pytorch/pytorch
+   - Used only for the Python reference data generator
+     (python/export_test_data.py); no PyTorch binaries are redistributed.
+   - License: BSD-3-Clause
+
+4. NVIDIA CUDA Toolkit / cuBLASLt runtime
+   - NVIDIA runtime DLLs (cudart64_110.dll, cublasLt64_11.dll) are NOT
+     redistributed by this repository. Users must obtain them under the
+     NVIDIA CUDA Toolkit End User License Agreement.
+
+The prebuilt spconv.dll is a compiled artifact of the spconv 2.3.8 C++/CUDA
+sources under the Apache License 2.0. See LICENSE for the full license text.

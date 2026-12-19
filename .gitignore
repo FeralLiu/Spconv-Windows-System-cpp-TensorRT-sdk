@@ -1,0 +1,29 @@
+# Build outputs
+build/
+build_*/
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.out.txt
+
+# TensorRT generated artifacts
+*.engine
+*.plan
+
+# Local release staging (upload as GitHub Release asset instead)
+release_staging/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,132 @@
+{
+  "torch": "2.7.1+cu118",
+  "torch_cuda": "11.8",
+  "spconv": "2.3.8",
+  "gpu": "NVIDIA GeForce RTX 4060",
+  "seed": 42,
+  "cases": {
+    "subm": {
+      "name": "subm",
+      "seed": 42,
+      "subm": true,
+      "stride": 1,
+      "padding": 1,
+      "bias": false,
+      "activation": "Activation.None_",
+      "spatial_shape": [
+        10,
+        10,
+        10
+      ],
+      "batch_size": 1,
+      "num_voxels": 64,
+      "in_channels": 4,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "weight_layout": "KRSC",
+      "weight_shape": [
+        8,
+        3,
+        3,
+        3,
+        4
+      ],
+      "out_shape": [
+        64,
+        8
+      ],
+      "out_indices_shape": [
+        64,
+        4
+      ],
+      "first4": [
+        -0.32242584228515625,
+        0.07947518676519394,
+        -0.028160974383354187,
+        -0.05921463668346405
+      ]
+    },
+    "spconv_s2": {
+      "name": "spconv_s2",
+      "seed": 43,
+      "subm": false,
+      "stride": 2,
+      "padding": 1,
+      "bias": false,
+      "activation": "Activation.None_",
+      "spatial_shape": [
+        10,
+        10,
+        10
+      ],
+      "batch_size": 1,
+      "num_voxels": 64,
+      "in_channels": 4,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "weight_layout": "KRSC",
+      "weight_shape": [
+        8,
+        3,
+        3,
+        3,
+        4
+      ],
+      "out_shape": [
+        92,
+        8
+      ],
+      "out_indices_shape": [
+        92,
+        4
+      ],
+      "first4": [
+        0.10348678380250931,
+        -0.01093312818557024,
+        0.24970588088035583,
+        0.1112917959690094
+      ]
+    },
+    "bias_relu": {
+      "name": "bias_relu",
+      "seed": 44,
+      "subm": true,
+      "stride": 1,
+      "padding": 1,
+      "bias": true,
+      "activation": "Activation.ReLU",
+      "spatial_shape": [
+        10,
+        10,
+        10
+      ],
+      "batch_size": 1,
+      "num_voxels": 64,
+      "in_channels": 4,
+      "out_channels": 8,
+      "kernel_size": 3,
+      "weight_layout": "KRSC",
+      "weight_shape": [
+        8,
+        3,
+        3,
+        3,
+        4
+      ],
+      "out_shape": [
+        64,
+        8
+      ],
+      "out_indices_shape": [
+        64,
+        4
+      ],
+      "first4": [
+        0.4726244807243347,
+        0.07104242593050003,
+        0.06227043643593788,
+        0.0
+      ]
+    }
+  }
+}

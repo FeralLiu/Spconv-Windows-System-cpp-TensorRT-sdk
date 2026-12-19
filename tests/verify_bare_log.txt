@@ -1,0 +1,43 @@
+=== spconv-win-cpp-sdk bare verification log ===
+SPCONV_LIB_DIR=D:\b\src
+SPCONV_DLL_DIR=D:\b\src
+CUDA_TOOLKIT_ROOT=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.8
+BUILD_DIR=D:\D_Docments\Project_House\Spconv_Build\Spconv-Windows-System-cpp-TensorRT-sdk\build
+
+=== test_subm (SubMConv3d C_in=4 C_out=8 k=3 s=1 p=1 bias=False) ===
+data_dir = D:\D_Docments\Project_House\Spconv_Build\Spconv-Windows-System-cpp-TensorRT-sdk\sample_data\subm
+Loaded N=64 voxels, weight elems=864, ref_out elems=512
+get_indice_pairs done, num_act_out=64
+max_abs_diff  = 0
+mean_abs_diff = 0
+cpp_out[0..3] = -0.322426, 0.0794752, -0.028161, -0.0592146
+ref_out[0..3] = -0.322426, 0.0794752, -0.028161, -0.0592146
+[PASS] test_subm
+exit_code=0
+
+=== test_spconv_s2 (SparseConv3d C_in=4 C_out=8 k=3 s=2 p=1 bias=False) ===
+data_dir = D:\D_Docments\Project_House\Spconv_Build\Spconv-Windows-System-cpp-TensorRT-sdk\sample_data\spconv_s2
+Loaded N=64 voxels, weight elems=864, ref_out elems=736, ref_out rows=92
+get_indice_pairs done, num_act_out=92 (reference rows=92)
+out_indices mismatches = 0 (total 368 ints)
+max_abs_diff  = 0
+mean_abs_diff = 0
+cpp_out[0..3] = 0.103487, -0.0109331, 0.249706, 0.111292
+ref_out[0..3] = 0.103487, -0.0109331, 0.249706, 0.111292
+out_indices match = true
+[PASS] test_spconv_s2
+exit_code=0
+
+=== test_bias_relu (SubMConv3d + bias + ReLU) ===
+data_dir = D:\D_Docments\Project_House\Spconv_Build\Spconv-Windows-System-cpp-TensorRT-sdk\sample_data\bias_relu
+Loaded N=64 voxels, weight elems=864, bias elems=8, ref_out elems=512
+get_indice_pairs done, num_act_out=64
+max_abs_diff  = 0
+mean_abs_diff = 0
+cpp_out[0..3] = 0.472624, 0.0710424, 0.0622704, 0
+ref_out[0..3] = 0.472624, 0.0710424, 0.0622704, 0
+[PASS] test_bias_relu
+exit_code=0
+
+
+[ALL PASS] 3/3 bare spconv tests passed.

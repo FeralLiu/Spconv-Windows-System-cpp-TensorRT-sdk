@@ -1,0 +1,41 @@
+{
+  "name": "spconv_s2",
+  "seed": 43,
+  "subm": false,
+  "stride": 2,
+  "padding": 1,
+  "bias": false,
+  "activation": "Activation.None_",
+  "spatial_shape": [
+    10,
+    10,
+    10
+  ],
+  "batch_size": 1,
+  "num_voxels": 64,
+  "in_channels": 4,
+  "out_channels": 8,
+  "kernel_size": 3,
+  "weight_layout": "KRSC",
+  "weight_shape": [
+    8,
+    3,
+    3,
+    3,
+    4
+  ],
+  "out_shape": [
+    92,
+    8
+  ],
+  "out_indices_shape": [
+    92,
+    4
+  ],
+  "first4": [
+    0.10348678380250931,
+    -0.01093312818557024,
+    0.24970588088035583,
+    0.1112917959690094
+  ]
+}

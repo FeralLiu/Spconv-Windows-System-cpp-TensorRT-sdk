@@ -1,0 +1,41 @@
+{
+  "name": "bias_relu",
+  "seed": 44,
+  "subm": true,
+  "stride": 1,
+  "padding": 1,
+  "bias": true,
+  "activation": "Activation.ReLU",
+  "spatial_shape": [
+    10,
+    10,
+    10
+  ],
+  "batch_size": 1,
+  "num_voxels": 64,
+  "in_channels": 4,
+  "out_channels": 8,
+  "kernel_size": 3,
+  "weight_layout": "KRSC",
+  "weight_shape": [
+    8,
+    3,
+    3,
+    3,
+    4
+  ],
+  "out_shape": [
+    64,
+    8
+  ],
+  "out_indices_shape": [
+    64,
+    4
+  ],
+  "first4": [
+    0.4726244807243347,
+    0.07104242593050003,
+    0.06227043643593788,
+    0.0
+  ]
+}
