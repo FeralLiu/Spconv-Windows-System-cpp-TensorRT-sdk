@@ -27,10 +27,38 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$SCRIPT_DIR"
 
+# ============================================================================
+# USER CONFIG — edit these four values if your machine differs.
+# Use forward slashes, e.g. "C:/Program Files/..." (or Git Bash "/c/...").
+# Paths that are not found fall back to auto-detection first; if that also
+# fails, the script stops and asks you to edit the value here.
+# ============================================================================
+
+# Python 3 interpreter (only the standard library is used).
+PYTHON_PATH="${PYTHON_PATH:-D:/Program Files/Python312/python.exe}"
+
+# Visual Studio 2022 x64 environment script (vcvars64.bat).
+# Typical alternatives:
+#   C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Auxiliary/Build/vcvars64.bat
+#   C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Auxiliary/Build/vcvars64.bat
+VCVARS64_PATH="${VCVARS64_PATH:-D:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Auxiliary/Build/vcvars64.bat}"
+
+# CUDA Toolkit 11.8 root (must contain bin/nvcc.exe and include/cuda_runtime.h).
+CUDA_ROOT_PATH="${CUDA_ROOT_PATH:-C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v11.8}"
+
+# Parallel compile jobs. Empty = all logical CPUs (nproc / NUMBER_OF_PROCESSORS).
+# The automatic value already uses all logical CPUs (e.g. 28 on i7-14700KF);
+# lower it (e.g. JOBS=16) only if the machine runs low on RAM.
+# --jobs on the command line overrides this value.
+JOBS="${JOBS:-}"
+
+# ============================================================================
+# End of USER CONFIG
+# ============================================================================
+
 PACK=""
 WORK_DIR="${SPCONV_WORK_DIR:-$REPO_ROOT/../spconv_pack_src}"
 BUILD_DIR="${SPCONV_BUILD_DIR:-}"
-JOBS=""
 ARCH="89"
 CLEAN=0
 CONFIGURE_ONLY=0
@@ -58,8 +86,9 @@ Options:
   --verify             Optional: after building, run tests/run_verify_bare.bat
   -h, --help           Show this help
 
-Environment overrides:
-  PYTHON_BIN, VCVARS64, CUDA_TOOLKIT_ROOT (or CUDA_PATH),
+Top-of-file USER CONFIG (edit build_spconv_dll.sh):
+  PYTHON_PATH, VCVARS64_PATH, CUDA_ROOT_PATH, JOBS
+Also honored via environment:
   SPCONV_WORK_DIR, SPCONV_BUILD_DIR
 
 Outputs (default):
@@ -130,9 +159,16 @@ resolve_file() {
     echo "$d/$f"
 }
 
-# Python 3 (stdlib only) is used for extraction and the 3 patch scripts.
-PYTHON_BIN="${PYTHON_BIN:-}"
-if [[ -z "$PYTHON_BIN" ]]; then
+# Python 3 (stdlib only) is used for extraction and the patch scripts.
+PYTHON_BIN=""
+if [[ -n "$PYTHON_PATH" && -x "$PYTHON_PATH" ]] && \
+   "$PYTHON_PATH" -c 'import sys; sys.exit(0 if sys.version_info.major == 3 else 1)' >/dev/null 2>&1; then
+    PYTHON_BIN="$PYTHON_PATH"
+else
+    if [[ -n "$PYTHON_PATH" ]]; then
+        echo "WARN: PYTHON_PATH is not a usable Python 3: $PYTHON_PATH" >&2
+        echo "      Trying python/python3 from PATH ..." >&2
+    fi
     for cand in python python3; do
         if command -v "$cand" >/dev/null 2>&1 && \
            "$cand" -c 'import sys; sys.exit(0 if sys.version_info.major == 3 else 1)' >/dev/null 2>&1; then
@@ -141,7 +177,8 @@ if [[ -z "$PYTHON_BIN" ]]; then
         fi
     done
 fi
-[[ -n "$PYTHON_BIN" ]] || die "Python 3 not found. Install Python 3 or set PYTHON_BIN=/path/to/python."
+[[ -n "$PYTHON_BIN" ]] || \
+    die "Python 3 not found. Edit PYTHON_PATH at the top of build_spconv_dll.sh (currently: $PYTHON_PATH)."
 
 # ----------------------------------------------------------------------------
 # Locate the source pack
@@ -203,6 +240,7 @@ echo "  pack    : $PACK"
 echo "  work dir: $WORK_DIR"
 echo "  build   : $BUILD_DIR"
 echo "  CUDA arch: sm_$ARCH"
+echo "  python  : $PYTHON_BIN"
 
 # ----------------------------------------------------------------------------
 # [1/4] Extract source pack
@@ -260,12 +298,12 @@ done
 # ----------------------------------------------------------------------------
 find_vcvars64() {
     local cand inst vswhere
-    if [[ -n "${VCVARS64:-}" ]]; then
-        cand="$(cygpath -u "$VCVARS64" 2>/dev/null || echo "$VCVARS64")"
-        if [[ -f "$cand" ]]; then
-            echo "$cand"
-            return 0
-        fi
+    if [[ -n "${VCVARS64_PATH:-}" && -f "$VCVARS64_PATH" ]]; then
+        echo "$VCVARS64_PATH"
+        return 0
+    fi
+    if [[ -n "${VCVARS64_PATH:-}" ]]; then
+        echo "WARN: VCVARS64_PATH not found: $VCVARS64_PATH (trying auto-detection)" >&2
     fi
     vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
     if [[ -f "$vswhere" ]]; then
@@ -295,24 +333,30 @@ find_vcvars64() {
 }
 
 VCVARS64_FILE="$(find_vcvars64)" || \
-    die "vcvars64.bat not found. Install VS 2022 Build Tools (MSVC x64) or set VCVARS64=/c/.../vcvars64.bat."
+    die "vcvars64.bat not found. Edit VCVARS64_PATH at the top of build_spconv_dll.sh (currently: $VCVARS64_PATH)."
 
-if [[ -z "${CUDA_TOOLKIT_ROOT:-}" && -n "${CUDA_PATH:-}" ]]; then
-    CUDA_TOOLKIT_ROOT="$CUDA_PATH"
-fi
-if [[ -z "${CUDA_TOOLKIT_ROOT:-}" ]]; then
+CUDA_ROOT=""
+if [[ -n "${CUDA_ROOT_PATH:-}" && -f "$CUDA_ROOT_PATH/bin/nvcc.exe" && -f "$CUDA_ROOT_PATH/include/cuda_runtime.h" ]]; then
+    CUDA_ROOT="$(cygpath -u "$CUDA_ROOT_PATH")"
+else
+    if [[ -n "${CUDA_ROOT_PATH:-}" ]]; then
+        echo "WARN: CUDA_ROOT_PATH is not a valid CUDA Toolkit: $CUDA_ROOT_PATH" >&2
+        echo "      Trying CUDA_PATH / default locations ..." >&2
+    fi
     for cand in \
+        "${CUDA_PATH:-}" \
         "/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v11.8" \
         "/d/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v11.8"; do
-        if [[ -d "$cand" ]]; then
-            CUDA_TOOLKIT_ROOT="$cand"
+        [[ -n "$cand" ]] || continue
+        cand_posix="$(cygpath -u "$cand" 2>/dev/null || true)"
+        if [[ -n "$cand_posix" && -f "$cand_posix/bin/nvcc.exe" && -f "$cand_posix/include/cuda_runtime.h" ]]; then
+            CUDA_ROOT="$cand_posix"
             break
         fi
     done
 fi
-[[ -n "${CUDA_TOOLKIT_ROOT:-}" ]] || \
-    die "CUDA Toolkit 11.8 not found. Set CUDA_TOOLKIT_ROOT (e.g. C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v11.8)."
-CUDA_ROOT="$(cygpath -u "$CUDA_TOOLKIT_ROOT")"
+[[ -n "$CUDA_ROOT" ]] || \
+    die "CUDA Toolkit 11.8 not found. Edit CUDA_ROOT_PATH at the top of build_spconv_dll.sh (currently: $CUDA_ROOT_PATH)."
 [[ -f "$CUDA_ROOT/bin/nvcc.exe" ]] || die "nvcc.exe not found under $CUDA_ROOT/bin"
 [[ -f "$CUDA_ROOT/include/cuda_runtime.h" ]] || die "CUDA headers not found under $CUDA_ROOT/include"
 

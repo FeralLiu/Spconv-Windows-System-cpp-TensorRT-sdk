@@ -81,6 +81,11 @@ This repo includes [build_spconv_dll.sh](build_spconv_dll.sh). Run it in
 Requirements: Git Bash, Python 3, VS 2022 Build Tools (MSVC x64 + CMake +
 Ninja), CUDA Toolkit 11.8.
 
+Before running, check the **USER CONFIG** block at the top of
+`build_spconv_dll.sh` and adjust the paths for your machine if needed:
+`PYTHON_PATH`, `VCVARS64_PATH`, `CUDA_ROOT_PATH`, and optional `JOBS`
+(empty = all logical CPUs).
+
 1. Download `spconv_win11_pack.zip` from the GitHub Release into this repo root.
 2. In Git Bash:
 

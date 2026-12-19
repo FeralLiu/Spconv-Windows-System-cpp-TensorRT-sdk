@@ -77,6 +77,10 @@ tests\run_verify_bare.bat
 环境要求：Git Bash、Python 3、VS 2022 Build Tools（MSVC x64 + CMake +
 Ninja）、CUDA Toolkit 11.8。
 
+运行前请检查 `build_spconv_dll.sh` 顶部的 **USER CONFIG** 区，按自己机器
+修改路径：`PYTHON_PATH`、`VCVARS64_PATH`、`CUDA_ROOT_PATH`，以及可选的
+`JOBS`（留空 = 使用全部逻辑 CPU）。
+
 1. 从 GitHub Release 下载 `spconv_win11_pack.zip` 放到仓库根目录。
 2. 在 Git Bash 中执行：
 
