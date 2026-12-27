@@ -1,0 +1,30 @@
+{
+  "spatial_shape": [
+    10,
+    10,
+    10
+  ],
+  "intermediate_spatial_shape": [
+    5,
+    5,
+    5
+  ],
+  "num_voxels": 64,
+  "in_channels": 4,
+  "hidden_channels": 8,
+  "out_channels": 8,
+  "num_out_voxels": 93,
+  "ref_dense_shape": [
+    1,
+    8,
+    5,
+    5,
+    5
+  ],
+  "first4_dense": [
+    0.0,
+    0.009399628266692162,
+    0.0,
+    0.0
+  ]
+}

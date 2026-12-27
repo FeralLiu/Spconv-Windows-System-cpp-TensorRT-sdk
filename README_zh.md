@@ -6,13 +6,21 @@ Windows x64 **纯 C++/CUDA `spconv.dll`**（spconv 2.3.8，CUDA 11.8，RTX 40 �
 `sm_89`），运行时无需 Python。提供 CenterPoint 等 3D 检测网络所需的基础稀疏
 卷积算子：`SubMConv3d`、带步长的 `SparseConv3d`、以及 `bias + ReLU`。
 
+**现已支持 ONNX（`v1.1-ort`）**：`onnx_custom_op/` 提供 ONNX 导出脚本、
+ONNX Runtime C++ 自定义算子插件 `ort_spconv_ops.dll`（自定义域
+`spconv_custom`）以及纯 C++ 推理验证 Demo（ORT GPU 1.18.0）。
+
 ## Release 资产
 
 | 资产 | 说明 |
 | :--- | :--- |
 | `spconv-bare-win64-cuda11.8-sm89.zip` | **预编译包（RTX 40 / sm_89）**：`bin/spconv.dll`、`lib/spconv.lib`、最小 `include/`（139 个头文件），可直接使用。 |
 | `spconv-bare-win64-cuda11.8-sm86.zip` | **预编译包（RTX 30 / sm_86）**：结构相同，使用 `--arch 86` 编译。 |
+| `onnx-ort-spconv-win64-cuda11.8-sm89.zip` | **ONNX Runtime 自定义算子插件（RTX 40 / sm_89）**：`bin/ort_spconv_ops.dll`、`bin/test_ort_cpp.exe`、示例 ONNX 模型、参考数据与自检说明。依赖 ONNX Runtime GPU 1.18.0 + cuDNN 8.x + CUDA 11.8 + 裸 `spconv.dll`（sm_89）。 |
 | `spconv_win11_pack.zip` | **源码包**：在 Ubuntu 中导出的 spconv 2.3.8 C++/CUDA 源码，配合 `build_spconv_dll.sh` 可从零重新编译 `spconv.dll`。 |
+
+> RTX 30 / `sm_86` 可按同样流程使用 `SPCONV_CUDA_ARCH=86` 与 sm86 裸包编译
+> ONNX 插件，并上传为 `onnx-ort-spconv-win64-cuda11.8-sm86.zip`。
 
 > `spconv_win11_pack.zip` 已与预编译包一起上传到 GitHub Release。
 
@@ -123,6 +131,53 @@ RTX 50 系列（`sm_120`）需要 CUDA 12.8+。
 完整编译约 1000 个 C++/CUDA 目标，需要数分钟。手动编译步骤、其他 CUDA 架构
 说明及常见问题见 [docs/build_guide_win11.md](docs/build_guide_win11.md)。
 
+## ONNX Runtime 支持（v1.1-ort）
+
+`onnx_custom_op/` 在预编译裸 `spconv.dll` 之上提供 ONNX + ONNX Runtime GPU
+推理能力（无需重编 `spconv.dll`）：
+
+- **自定义域** `spconv_custom`（opset 1）：
+  - `SubMConv3d(features, indices, weight, [bias]) -> (out_features, out_indices)`
+  - `SparseConv3d(features, indices, weight, [bias]) -> (out_features, out_indices)`
+  - `SparseToDense(features, indices) -> dense`
+- **已导出的示例模型**：`subm.onnx`、`spconv_s2.onnx`、`bias_relu.onnx`、
+  `sparse_to_dense.onnx`、`mini_chain.onnx`
+  （`SubMConv3d -> SparseConv3d(s=2) -> SubMConv3d(+bias+ReLU) -> SparseToDense`）
+- **纯 C++ 验证**：`onnx_custom_op/tests/test_ort_cpp.cpp` 通过
+  `SessionOptions::RegisterCustomOpsLibrary` 加载 `ort_spconv_ops.dll`，使用
+  `CUDAExecutionProvider` 运行并与 PyTorch 参考结果比对。实测 **5/5 PASS，
+  `max_abs_diff = 0`**，`spconv_s2` 输出索引 368/368 完全一致；日志见
+  [onnx_custom_op/tests/verify_ort_log.txt](onnx_custom_op/tests/verify_ort_log.txt)。
+
+ONNX 插件运行依赖：**ONNX Runtime GPU 1.18.0**（CUDA 11.8）、**cuDNN 8.x**、
+CUDA 11.8 运行时，以及对应架构裸 spconv 包中的 `spconv.dll`。请将
+`ort_spconv_ops.dll`、`spconv.dll` 和 ORT 运行时 DLL 放到应用程序 `.exe`
+同目录（Windows 11 System32 自带旧版 `onnxruntime.dll`，否则会被优先加载）。
+
+```cpp
+Ort::SessionOptions opts;
+OrtCUDAProviderOptions cuda{}; cuda.device_id = 0;
+opts.AppendExecutionProvider_CUDA(cuda);
+opts.RegisterCustomOpsLibrary(L"ort_spconv_ops.dll");
+// 输入 features / indices / weight / [bias] 后运行 Session
+```
+
+从 PyTorch + spconv 2.3.8 导出模型（需要 Python `onnx` 包）：
+
+```cmd
+conda run -n spconv_test python onnx_custom_op\python\export_onnx_spconv.py
+```
+
+从源码编译并运行验证：
+
+```cmd
+onnx_custom_op\tests\run_verify_ort.bat
+```
+
+RTX 30（`sm_86`）：设置 `SPCONV_BARE_ROOT=<...>\spconv-bare-win64-cuda11.8-sm86`
+和 `SPCONV_CUDA_ARCH=86` 后运行同一批处理即可。详细说明：
+[onnx_custom_op/README_zh.md](onnx_custom_op/README_zh.md)。
+
 ## 验证测试
 
 | 测试 | 算子 | 输出 | `max_abs_diff` | 结果 |
@@ -133,7 +188,7 @@ RTX 50 系列（`sm_120`）需要 CUDA 12.8+。
 
 参考环境：Windows 11、RTX 4060（`sm_89`）、CUDA 11.8、MSVC 19.44、
 CMake 3.31、Ninja 1.12；Python 参考环境：PyTorch 2.7.1+cu118、spconv 2.3.8。
-完整日志：[tests/verify_bare_log.txt](tests/verify_bare_log.txt)。
+裸 DLL 完整日志：[tests/verify_bare_log.txt](tests/verify_bare_log.txt)。
 
 ## 仓库结构
 
@@ -148,6 +203,11 @@ CMake 3.31、Ninja 1.12；Python 参考环境：PyTorch 2.7.1+cu118、spconv 2.3
 ├── docs/
 │   ├── api_notes.md           MSVC/tensorview 避坑 + StaticAllocator 键名表
 │   └── build_guide_win11.md   Windows 详细编译指南
+├── onnx_custom_op/            ONNX 导出 + ORT 自定义算子插件（ort_spconv_ops.dll）
+│   ├── python/                export_onnx_spconv.py
+│   ├── models/                示例 .onnx 模型
+│   ├── src/                   Ort::CustomOpBase + sparse_to_dense.cu
+│   └── tests/                 test_ort_cpp.cpp + run_verify_ort.bat
 ├── trt_plugin/                v1.1 TensorRT 插件占位
 ├── LICENSE                    Apache-2.0
 └── THIRD_PARTY_NOTICES.txt

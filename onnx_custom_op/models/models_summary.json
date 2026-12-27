@@ -1,0 +1,632 @@
+{
+  "subm": {
+    "file": "models/subm.onnx",
+    "ir_version": 8,
+    "opsets": [
+      [
+        "ai.onnx",
+        17
+      ],
+      [
+        "spconv_custom",
+        1
+      ]
+    ],
+    "inputs": [
+      {
+        "name": "features",
+        "dtype": "FLOAT",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "indices",
+        "dtype": "INT32",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "weight",
+        "dtype": "FLOAT",
+        "dims": [
+          8,
+          3,
+          3,
+          3,
+          4
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out_features",
+        "dtype": "FLOAT",
+        "dims": [
+          "SubMConv3dout_features_dim_0",
+          "SubMConv3dout_features_dim_1"
+        ]
+      },
+      {
+        "name": "out_indices",
+        "dtype": "INT32",
+        "dims": [
+          "SubMConv3dout_indices_dim_0",
+          "SubMConv3dout_indices_dim_1"
+        ]
+      }
+    ],
+    "initializers": [],
+    "nodes": [
+      {
+        "domain": "spconv_custom",
+        "op_type": "SubMConv3d",
+        "inputs": [
+          "features",
+          "indices",
+          "weight"
+        ],
+        "outputs": [
+          "out_features",
+          "out_indices"
+        ],
+        "attrs": {
+          "activation": "None",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 0,
+          "kernel_size": [
+            3,
+            3,
+            3
+          ],
+          "padding": [
+            1,
+            1,
+            1
+          ],
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ],
+          "stride": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    ]
+  },
+  "spconv_s2": {
+    "file": "models/spconv_s2.onnx",
+    "ir_version": 8,
+    "opsets": [
+      [
+        "ai.onnx",
+        17
+      ],
+      [
+        "spconv_custom",
+        1
+      ]
+    ],
+    "inputs": [
+      {
+        "name": "features",
+        "dtype": "FLOAT",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "indices",
+        "dtype": "INT32",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "weight",
+        "dtype": "FLOAT",
+        "dims": [
+          8,
+          3,
+          3,
+          3,
+          4
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out_features",
+        "dtype": "FLOAT",
+        "dims": [
+          "SparseConv3dout_features_dim_0",
+          "SparseConv3dout_features_dim_1"
+        ]
+      },
+      {
+        "name": "out_indices",
+        "dtype": "INT32",
+        "dims": [
+          "SparseConv3dout_indices_dim_0",
+          "SparseConv3dout_indices_dim_1"
+        ]
+      }
+    ],
+    "initializers": [],
+    "nodes": [
+      {
+        "domain": "spconv_custom",
+        "op_type": "SparseConv3d",
+        "inputs": [
+          "features",
+          "indices",
+          "weight"
+        ],
+        "outputs": [
+          "out_features",
+          "out_indices"
+        ],
+        "attrs": {
+          "activation": "None",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 0,
+          "kernel_size": [
+            3,
+            3,
+            3
+          ],
+          "padding": [
+            1,
+            1,
+            1
+          ],
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ],
+          "stride": [
+            2,
+            2,
+            2
+          ]
+        }
+      }
+    ]
+  },
+  "bias_relu": {
+    "file": "models/bias_relu.onnx",
+    "ir_version": 8,
+    "opsets": [
+      [
+        "ai.onnx",
+        17
+      ],
+      [
+        "spconv_custom",
+        1
+      ]
+    ],
+    "inputs": [
+      {
+        "name": "features",
+        "dtype": "FLOAT",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "indices",
+        "dtype": "INT32",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "weight",
+        "dtype": "FLOAT",
+        "dims": [
+          8,
+          3,
+          3,
+          3,
+          4
+        ]
+      },
+      {
+        "name": "bias",
+        "dtype": "FLOAT",
+        "dims": [
+          8
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out_features",
+        "dtype": "FLOAT",
+        "dims": [
+          "SubMConv3dout_features_dim_0",
+          "SubMConv3dout_features_dim_1"
+        ]
+      },
+      {
+        "name": "out_indices",
+        "dtype": "INT32",
+        "dims": [
+          "SubMConv3dout_indices_dim_0",
+          "SubMConv3dout_indices_dim_1"
+        ]
+      }
+    ],
+    "initializers": [],
+    "nodes": [
+      {
+        "domain": "spconv_custom",
+        "op_type": "SubMConv3d",
+        "inputs": [
+          "features",
+          "indices",
+          "weight",
+          "bias"
+        ],
+        "outputs": [
+          "out_features",
+          "out_indices"
+        ],
+        "attrs": {
+          "activation": "ReLU",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 1,
+          "kernel_size": [
+            3,
+            3,
+            3
+          ],
+          "padding": [
+            1,
+            1,
+            1
+          ],
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ],
+          "stride": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    ]
+  },
+  "sparse_to_dense": {
+    "file": "models/sparse_to_dense.onnx",
+    "ir_version": 8,
+    "opsets": [
+      [
+        "ai.onnx",
+        17
+      ],
+      [
+        "spconv_custom",
+        1
+      ]
+    ],
+    "inputs": [
+      {
+        "name": "features",
+        "dtype": "FLOAT",
+        "dims": [
+          64,
+          8
+        ]
+      },
+      {
+        "name": "indices",
+        "dtype": "INT32",
+        "dims": [
+          64,
+          4
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "dense",
+        "dtype": "FLOAT",
+        "dims": [
+          "SparseToDensedense_dim_0",
+          "SparseToDensedense_dim_1",
+          "SparseToDensedense_dim_2",
+          "SparseToDensedense_dim_3",
+          "SparseToDensedense_dim_4"
+        ]
+      }
+    ],
+    "initializers": [],
+    "nodes": [
+      {
+        "domain": "spconv_custom",
+        "op_type": "SparseToDense",
+        "inputs": [
+          "features",
+          "indices"
+        ],
+        "outputs": [
+          "dense"
+        ],
+        "attrs": {
+          "batch_size": 1,
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ]
+        }
+      }
+    ]
+  },
+  "mini_chain": {
+    "file": "models/mini_chain.onnx",
+    "ir_version": 8,
+    "opsets": [
+      [
+        "ai.onnx",
+        17
+      ],
+      [
+        "spconv_custom",
+        1
+      ]
+    ],
+    "inputs": [
+      {
+        "name": "features",
+        "dtype": "FLOAT",
+        "dims": [
+          64,
+          4
+        ]
+      },
+      {
+        "name": "indices",
+        "dtype": "INT32",
+        "dims": [
+          64,
+          4
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "dense",
+        "dtype": "FLOAT",
+        "dims": [
+          "SparseToDensedense_dim_0",
+          "SparseToDensedense_dim_1",
+          "SparseToDensedense_dim_2",
+          "SparseToDensedense_dim_3",
+          "SparseToDensedense_dim_4"
+        ]
+      }
+    ],
+    "initializers": [
+      {
+        "name": "w1",
+        "dims": [
+          8,
+          3,
+          3,
+          3,
+          4
+        ]
+      },
+      {
+        "name": "w2",
+        "dims": [
+          8,
+          3,
+          3,
+          3,
+          8
+        ]
+      },
+      {
+        "name": "w3",
+        "dims": [
+          8,
+          3,
+          3,
+          3,
+          8
+        ]
+      },
+      {
+        "name": "b3",
+        "dims": [
+          8
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "domain": "spconv_custom",
+        "op_type": "SubMConv3d",
+        "inputs": [
+          "features",
+          "indices",
+          "w1"
+        ],
+        "outputs": [
+          "/SubMConv3d_output_0",
+          "/SubMConv3d_output_1"
+        ],
+        "attrs": {
+          "activation": "None",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 0,
+          "kernel_size": [
+            3,
+            3,
+            3
+          ],
+          "padding": [
+            1,
+            1,
+            1
+          ],
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ],
+          "stride": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "domain": "spconv_custom",
+        "op_type": "SparseConv3d",
+        "inputs": [
+          "/SubMConv3d_output_0",
+          "/SubMConv3d_output_1",
+          "w2"
+        ],
+        "outputs": [
+          "/SparseConv3d_output_0",
+          "/SparseConv3d_output_1"
+        ],
+        "attrs": {
+          "activation": "None",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 0,
+          "kernel_size": [
+            3,
+            3,
+            3
+          ],
+          "padding": [
+            1,
+            1,
+            1
+          ],
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ],
+          "stride": [
+            2,
+            2,
+            2
+          ]
+        }
+      },
+      {
+        "domain": "spconv_custom",
+        "op_type": "SubMConv3d",
+        "inputs": [
+          "/SparseConv3d_output_0",
+          "/SparseConv3d_output_1",
+          "w3",
+          "b3"
+        ],
+        "outputs": [
+          "/SubMConv3d_1_output_0",
+          "/SubMConv3d_1_output_1"
+        ],
+        "attrs": {
+          "activation": "ReLU",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 1,
+          "kernel_size": [
+            3,
+            3,
+            3
+          ],
+          "padding": [
+            1,
+            1,
+            1
+          ],
+          "spatial_shape": [
+            5,
+            5,
+            5
+          ],
+          "stride": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "domain": "spconv_custom",
+        "op_type": "SparseToDense",
+        "inputs": [
+          "/SubMConv3d_1_output_0",
+          "/SubMConv3d_1_output_1"
+        ],
+        "outputs": [
+          "dense"
+        ],
+        "attrs": {
+          "batch_size": 1,
+          "spatial_shape": [
+            5,
+            5,
+            5
+          ]
+        }
+      }
+    ]
+  }
+}

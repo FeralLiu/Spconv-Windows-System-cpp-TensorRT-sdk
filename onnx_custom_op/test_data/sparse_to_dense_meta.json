@@ -1,0 +1,26 @@
+{
+  "spatial_shape": [
+    10,
+    10,
+    10
+  ],
+  "batch_size": 1,
+  "N": 64,
+  "C": 8,
+  "input_feat_shape": [
+    64,
+    8
+  ],
+  "input_idx_shape": [
+    64,
+    4
+  ],
+  "ref_dense_shape": [
+    1,
+    8,
+    10,
+    10,
+    10
+  ],
+  "source": "sample_data/subm/ref_out.bin + ref_out_idx.bin"
+}

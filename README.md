@@ -7,13 +7,22 @@ RTX 40 series / `sm_89`). No Python is needed at runtime. Supports the sparse
 conv operators used by CenterPoint-style 3D detectors: `SubMConv3d`, strided
 `SparseConv3d`, and `bias + ReLU`.
 
+**ONNX support (`v1.1-ort`)**: `onnx_custom_op/` provides an ONNX export
+script, an ONNX Runtime C++ custom-op plugin (`ort_spconv_ops.dll`, domain
+`spconv_custom`) and a pure-C++ verification demo for ORT GPU 1.18.0.
+
 ## Release assets
 
 | Asset | Description |
 | :--- | :--- |
 | `spconv-bare-win64-cuda11.8-sm89.zip` | **Prebuilt (RTX 40 / sm_89)**: `bin/spconv.dll`, `lib/spconv.lib`, minimal `include/` (139 headers). Use directly. |
 | `spconv-bare-win64-cuda11.8-sm86.zip` | **Prebuilt (RTX 30 / sm_86)**: same layout, built with `--arch 86`. |
+| `onnx-ort-spconv-win64-cuda11.8-sm89.zip` | **ONNX Runtime custom-op plugin (RTX 40 / sm_89)**: `bin/ort_spconv_ops.dll`, `bin/test_ort_cpp.exe`, example ONNX models, reference data and self-check instructions. Requires ONNX Runtime GPU 1.18.0 + cuDNN 8.x + CUDA 11.8 + the bare `spconv.dll` (sm_89). |
 | `spconv_win11_pack.zip` | **Source pack** exported from spconv 2.3.8 on Ubuntu. Used by `build_spconv_dll.sh` to rebuild `spconv.dll` from source. |
+
+> For RTX 30 / `sm_86`, build the same ONNX plugin with
+> `SPCONV_CUDA_ARCH=86` and the sm86 bare package (see below) and upload it as
+> `onnx-ort-spconv-win64-cuda11.8-sm86.zip`.
 
 > `spconv_win11_pack.zip` has been uploaded to the GitHub Release together with
 > the prebuilt packages.
@@ -129,6 +138,54 @@ The full build compiles ~1000 C++/CUDA targets and takes several minutes. For
 manual build steps and troubleshooting (other CUDA architectures, common
 errors), see [docs/build_guide_win11.md](docs/build_guide_win11.md).
 
+## ONNX Runtime support (v1.1-ort)
+
+`onnx_custom_op/` adds ONNX + ONNX Runtime GPU inference on top of the
+prebuilt bare `spconv.dll` (no `spconv.dll` recompilation needed).
+
+- **Custom domain** `spconv_custom` (opset 1):
+  - `SubMConv3d(features, indices, weight, [bias]) -> (out_features, out_indices)`
+  - `SparseConv3d(features, indices, weight, [bias]) -> (out_features, out_indices)`
+  - `SparseToDense(features, indices) -> dense`
+- **Exported example models**: `subm.onnx`, `spconv_s2.onnx`, `bias_relu.onnx`,
+  `sparse_to_dense.onnx`, `mini_chain.onnx`
+  (`SubMConv3d -> SparseConv3d(s=2) -> SubMConv3d(+bias+ReLU) -> SparseToDense`).
+- **Pure C++ verification**: `onnx_custom_op/tests/test_ort_cpp.cpp` loads
+  `ort_spconv_ops.dll` with `SessionOptions::RegisterCustomOpsLibrary`, runs
+  with `CUDAExecutionProvider` and compares against PyTorch references.
+  Result: **5/5 PASS, `max_abs_diff = 0`**, `spconv_s2` indices 368/368 exact;
+  log at [onnx_custom_op/tests/verify_ort_log.txt](onnx_custom_op/tests/verify_ort_log.txt).
+
+Requirements for the ONNX plugin: **ONNX Runtime GPU 1.18.0** (CUDA 11.8),
+**cuDNN 8.x**, CUDA 11.8 runtime, and `spconv.dll` from the matching bare
+spconv package. Put `ort_spconv_ops.dll`, `spconv.dll` and the ORT runtime DLLs
+next to your app `.exe` (Windows 11 System32 ships an older `onnxruntime.dll`
+that otherwise wins the DLL search order).
+
+```cpp
+Ort::SessionOptions opts;
+OrtCUDAProviderOptions cuda{}; cuda.device_id = 0;
+opts.AppendExecutionProvider_CUDA(cuda);
+opts.RegisterCustomOpsLibrary(L"ort_spconv_ops.dll");
+// feed features / indices / weight / [bias] and run
+```
+
+Export models from PyTorch + spconv 2.3.8 (needs the `onnx` package):
+
+```cmd
+conda run -n spconv_test python onnx_custom_op\python\export_onnx_spconv.py
+```
+
+Build and run the verification suite from source:
+
+```cmd
+onnx_custom_op\tests\run_verify_ort.bat
+```
+
+RTX 30 (`sm_86`): set `SPCONV_BARE_ROOT=<...>\spconv-bare-win64-cuda11.8-sm86`
+and `SPCONV_CUDA_ARCH=86`, then run the same batch script. Full details:
+[onnx_custom_op/README.md](onnx_custom_op/README.md).
+
 ## Verification tests
 
 | Test | Operator | Output | `max_abs_diff` | Result |
@@ -139,7 +196,7 @@ errors), see [docs/build_guide_win11.md](docs/build_guide_win11.md).
 
 Reference environment: Windows 11, RTX 4060 (`sm_89`), CUDA 11.8,
 MSVC 19.44, CMake 3.31, Ninja 1.12; reference Python: PyTorch 2.7.1+cu118,
-spconv 2.3.8. Full log: [tests/verify_bare_log.txt](tests/verify_bare_log.txt).
+spconv 2.3.8. Bare DLL full log: [tests/verify_bare_log.txt](tests/verify_bare_log.txt).
 
 ## Repository layout
 
@@ -154,6 +211,11 @@ spconv 2.3.8. Full log: [tests/verify_bare_log.txt](tests/verify_bare_log.txt).
 ├── docs/
 │   ├── api_notes.md           MSVC/tensorview rules + StaticAllocator key table
 │   └── build_guide_win11.md   detailed Windows build guide
+├── onnx_custom_op/            ONNX export + ORT custom-op plugin (ort_spconv_ops.dll)
+│   ├── python/                export_onnx_spconv.py
+│   ├── models/                sample .onnx models
+│   ├── src/                   Ort::CustomOpBase + sparse_to_dense.cu
+│   └── tests/                 test_ort_cpp.cpp + run_verify_ort.bat
 ├── trt_plugin/                v1.1 TensorRT plugin placeholder
 ├── LICENSE                    Apache-2.0
 └── THIRD_PARTY_NOTICES.txt
