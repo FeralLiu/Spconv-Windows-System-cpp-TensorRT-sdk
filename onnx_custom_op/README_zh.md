@@ -130,7 +130,7 @@ onnx_custom_op\tests\run_verify_ort.bat
 2. 用 CMake + Ninja 配置 `ort_spconv_ops.dll` 与 `test_ort_cpp.exe`
 3. 使用 MSVC x64 + CUDA 11.8 编译，并把运行时 DLL 复制到测试 exe 同目录
 4. 设置 `PATH`（spconv.dll、ORT lib、cuDNN 8 bin、CUDA 11.8 bin）并运行
-   5 个测试，完整日志写入 `onnx_custom_op\tests\verify_ort_log.txt`
+   7 个测试，完整日志写入 `onnx_custom_op\tests\verify_ort_log.txt`
 
 可覆盖的环境变量：`ORT_ROOT`、`CUDNN_ROOT`、`CUDA_TOOLKIT_ROOT`、
 `SPCONV_BARE_ROOT`、`SPCONV_CUDA_ARCH`、`VCVARS64`、`BUILD_DIR`、`LOG_FILE`。

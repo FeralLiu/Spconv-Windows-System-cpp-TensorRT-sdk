@@ -134,7 +134,7 @@ The batch script:
 2. Configures CMake + Ninja for `ort_spconv_ops.dll` and `test_ort_cpp.exe`
 3. Builds with MSVC x64 + CUDA 11.8 and copies runtime DLLs next to the test exe
 4. Sets `PATH` (spconv.dll dir, ORT lib dir, cuDNN 8 bin, CUDA 11.8 bin) and
-   runs all 5 tests, logging to `onnx_custom_op\tests\verify_ort_log.txt`
+   runs all 7 tests, logging to `onnx_custom_op\tests\verify_ort_log.txt`
 
 Overridable environment variables: `ORT_ROOT`, `CUDNN_ROOT`,
 `CUDA_TOOLKIT_ROOT`, `SPCONV_BARE_ROOT`, `SPCONV_CUDA_ARCH`, `VCVARS64`,
