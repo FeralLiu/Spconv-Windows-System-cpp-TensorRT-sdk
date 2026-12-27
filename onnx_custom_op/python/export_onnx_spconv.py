@@ -9,6 +9,7 @@ Models written to onnx_custom_op/models/:
     subm.onnx               spconv_custom::SubMConv3d          (sample_data/subm)
     spconv_s2.onnx          spconv_custom::SparseConv3d s=2    (sample_data/spconv_s2)
     bias_relu.onnx          spconv_custom::SubMConv3d + bias + ReLU (sample_data/bias_relu)
+    spconv_311.onnx         spconv_custom::SparseConv3d (k=(3,1,1), s=(2,1,1), p=(1,0,0))
     sparse_to_dense.onnx    spconv_custom::SparseToDense       (spatial_shape=[10,10,10])
     mini_chain.onnx         SubMConv3d -> SparseConv3d(s=2) -> SubMConv3d(+bias+ReLU) -> SparseToDense
 
@@ -264,10 +265,16 @@ def export_single_conv_case(case_name: str, torch_variant: str) -> dict:
         input_names = ["features", "indices", "weight"]
 
     out_path = MODELS_DIR / f"{case_name}.onnx"
+    conv_dynamic_axes = {
+        "features": {0: "num_voxels"},
+        "indices": {0: "num_voxels"},
+        "out_features": {0: "num_out_voxels"},
+        "out_indices": {0: "num_out_voxels"},
+    }
     torch.onnx.export(
         Wrapper(), args, str(out_path), dynamo=False, opset_version=17,
         input_names=input_names, output_names=["out_features", "out_indices"],
-        do_constant_folding=False)
+        dynamic_axes=conv_dynamic_axes, do_constant_folding=False)
     finalize_onnx(out_path)
     return describe_model(out_path)
 
@@ -298,6 +305,8 @@ def export_sparse_to_dense() -> dict:
         (torch.from_numpy(features), torch.from_numpy(indices)),
         str(out_path), dynamo=False, opset_version=17,
         input_names=["features", "indices"], output_names=["dense"],
+        dynamic_axes={"features": {0: "num_voxels"},
+                      "indices": {0: "num_voxels"}},
         do_constant_folding=False)
     finalize_onnx(out_path)
     info = describe_model(out_path)
@@ -354,15 +363,16 @@ def export_mini_chain() -> dict:
         algo=ConvAlgo.Native, act_type=tv.gemm.Activation.ReLU)
     for m in (m1, m2, m3):
         m.eval()
+    m1c, m2c, m3c = m1.cuda(), m2.cuda(), m3.cuda()
 
-    # PyTorch + spconv reference
+    # PyTorch + spconv reference (N=64)
     with torch.no_grad():
         f_cuda = features.cuda()
         i_cuda = indices.cuda()
         x_in = SparseConvTensor(f_cuda, i_cuda, [10, 10, 10], 1)
-        y1 = m1.cuda()(x_in)
-        y2 = m2.cuda()(y1)
-        y3 = m3.cuda()(y2)
+        y1 = m1c(x_in)
+        y2 = m2c(y1)
+        y3 = m3c(y2)
         torch.cuda.synchronize()
         ref_feat = y3.features.detach().cpu().contiguous().numpy().astype(np.float32)
         ref_idx = y3.indices.detach().cpu().contiguous().numpy().astype(np.int32)
@@ -380,6 +390,37 @@ def export_mini_chain() -> dict:
     dense.tofile(DATA_DIR / "mini_chain_ref_dense.bin")
     ref_feat.tofile(DATA_DIR / "mini_chain_ref_out_features.bin")
     ref_idx.tofile(DATA_DIR / "mini_chain_ref_out_idx.bin")
+
+    # Second input set with a different voxel count (N=128) to verify that the
+    # SAME dynamic-axes mini_chain.onnx works with dynamic N.
+    dyn_n = 128
+    g_idx2 = torch.Generator().manual_seed(4026)
+    linear2 = torch.randperm(1000, generator=g_idx2)[:dyn_n]
+    indices2 = torch.stack([
+        torch.zeros(dyn_n, dtype=torch.int32),
+        (linear2 // 100).to(torch.int32),
+        ((linear2 // 10) % 10).to(torch.int32),
+        (linear2 % 10).to(torch.int32),
+    ], dim=1).contiguous()
+    features2 = torch.randn(dyn_n, 4, generator=torch.Generator().manual_seed(4027),
+                            dtype=torch.float32)
+    with torch.no_grad():
+        x2 = SparseConvTensor(features2.cuda(), indices2.cuda(), [10, 10, 10], 1)
+        z1 = m1c(x2)
+        z2 = m2c(z1)
+        z3 = m3c(z2)
+        torch.cuda.synchronize()
+        ref2_feat = z3.features.detach().cpu().contiguous().numpy().astype(np.float32)
+        ref2_idx = z3.indices.detach().cpu().contiguous().numpy().astype(np.int32)
+        assert list(z2.spatial_shape) == [5, 5, 5], z2.spatial_shape
+    dense2 = np.zeros((1, 8, 5, 5, 5), dtype=np.float32)
+    for i in range(ref2_feat.shape[0]):
+        b, zz, yy, xx = [int(v) for v in ref2_idx[i]]
+        if 0 <= b < 1 and 0 <= zz < 5 and 0 <= yy < 5 and 0 <= xx < 5:
+            dense2[b, :, zz, yy, xx] = ref2_feat[i, :]
+    features2.contiguous().numpy().astype(np.float32).tofile(DATA_DIR / "mini_chain_dynN_in_feat.bin")
+    indices2.contiguous().numpy().astype(np.int32).tofile(DATA_DIR / "mini_chain_dynN_in_idx.bin")
+    dense2.tofile(DATA_DIR / "mini_chain_dynN_ref_dense.bin")
 
     # Weights as CPU tensors for ONNX initializers (KRSC layout).
     w1 = m1.weight.detach().cpu().contiguous()
@@ -419,7 +460,10 @@ def export_mini_chain() -> dict:
     torch.onnx.export(
         MiniChain(), (features, indices), str(out_path), dynamo=False,
         opset_version=17, input_names=["features", "indices"],
-        output_names=["dense"], do_constant_folding=False)
+        output_names=["dense"],
+        dynamic_axes={"features": {0: "num_voxels"},
+                      "indices": {0: "num_voxels"}},
+        do_constant_folding=False)
     finalize_onnx(out_path)
     info = describe_model(out_path)
 
@@ -433,8 +477,104 @@ def export_mini_chain() -> dict:
         "num_out_voxels": int(ref_feat.shape[0]),
         "ref_dense_shape": list(dense.shape),
         "first4_dense": dense.reshape(-1)[:4].tolist(),
+        "dynamic_n_test": {
+            "num_voxels": dyn_n,
+            "num_out_voxels": int(ref2_feat.shape[0]),
+            "ref_dense_shape": list(dense2.shape),
+            "first4_dense": dense2.reshape(-1)[:4].tolist(),
+        },
     }, indent=2) + "\n", encoding="utf-8")
     return info
+
+
+# ----------------------------------------------------------------------------
+# Export: asymmetric downsampling conv (CenterPoint/BEVFusion conv_out style)
+#   kernel_size=(3,1,1), stride=(2,1,1), padding=(1,0,0)
+# ----------------------------------------------------------------------------
+def export_spconv_311() -> dict:
+    spatial = [10, 10, 10]
+    ksize = [3, 1, 1]
+    stride = [2, 1, 1]
+    padding = [1, 0, 0]
+    dilation = [1, 1, 1]
+    C_in, C_out, N = 4, 8, 64
+
+    g_idx = torch.Generator().manual_seed(3031)
+    linear = torch.randperm(1000, generator=g_idx)[:N]
+    indices = torch.stack([
+        torch.zeros(N, dtype=torch.int32),
+        (linear // 100).to(torch.int32),
+        ((linear // 10) % 10).to(torch.int32),
+        (linear % 10).to(torch.int32),
+    ], dim=1).contiguous()
+    features = torch.randn(N, C_in, generator=torch.Generator().manual_seed(3032),
+                           dtype=torch.float32)
+
+    torch.manual_seed(3033)
+    conv = SparseConv3d(C_in, C_out, kernel_size=tuple(ksize), stride=tuple(stride),
+                        padding=tuple(padding), dilation=1, bias=False,
+                        algo=ConvAlgo.Native)
+    conv.eval()
+    weight = conv.weight.detach().cpu().contiguous()
+    assert tuple(weight.shape) == (C_out, ksize[0], ksize[1], ksize[2], C_in)
+    with torch.no_grad():
+        out = conv.cuda()(SparseConvTensor(features.cuda(), indices.cuda(), spatial, 1))
+        torch.cuda.synchronize()
+    ref_feat = out.features.detach().cpu().contiguous().numpy().astype(np.float32)
+    ref_idx = out.indices.detach().cpu().contiguous().numpy().astype(np.int32)
+    print(f"\n  [spconv_311] out_features={list(ref_feat.shape)} "
+          f"out_indices={list(ref_idx.shape)}")
+
+    case_dir = DATA_DIR / "spconv_311"
+    case_dir.mkdir(parents=True, exist_ok=True)
+    features.numpy().astype(np.float32).tofile(case_dir / "in_feat.bin")
+    indices.numpy().astype(np.int32).tofile(case_dir / "in_idx.bin")
+    weight.numpy().astype(np.float32).tofile(case_dir / "weight.bin")
+    ref_feat.tofile(case_dir / "ref_out.bin")
+    ref_idx.tofile(case_dir / "ref_out_idx.bin")
+    (case_dir / "meta.json").write_text(json.dumps({
+        "name": "spconv_311",
+        "subm": False,
+        "stride": stride,
+        "padding": padding,
+        "dilation": dilation,
+        "bias": False,
+        "activation": "None",
+        "spatial_shape": spatial,
+        "batch_size": 1,
+        "num_voxels": N,
+        "in_channels": C_in,
+        "out_channels": C_out,
+        "kernel_size": ksize,
+        "weight_layout": "KRSC",
+        "weight_shape": list(weight.shape),
+        "out_shape": list(ref_feat.shape),
+        "out_indices_shape": list(ref_idx.shape),
+        "first4": ref_feat.reshape(-1)[:4].tolist(),
+    }, indent=2) + "\n", encoding="utf-8")
+
+    op = make_conv_variant("case_sparse_conv3d_311", "SparseConv3d", spatial,
+                           ksize, stride, padding, dilation, False, "None")
+
+    class Wrapper(nn.Module):
+        def forward(self, features, indices, weight):
+            return op(features, indices, weight)
+
+    out_path = MODELS_DIR / "spconv_311.onnx"
+    torch.onnx.export(
+        Wrapper(), (features, indices, weight), str(out_path), dynamo=False,
+        opset_version=17, input_names=["features", "indices", "weight"],
+        output_names=["out_features", "out_indices"],
+        dynamic_axes={
+            "features": {0: "num_voxels"},
+            "indices": {0: "num_voxels"},
+            "out_features": {0: "num_out_voxels"},
+            "out_indices": {0: "num_out_voxels"},
+        },
+        do_constant_folding=False)
+    finalize_onnx(out_path)
+    return describe_model(out_path)
+
 
 
 def main() -> None:
@@ -449,6 +589,7 @@ def main() -> None:
     summary["subm"] = export_single_conv_case("subm", "case_subm_conv3d")
     summary["spconv_s2"] = export_single_conv_case("spconv_s2", "case_sparse_conv3d_s2")
     summary["bias_relu"] = export_single_conv_case("bias_relu", "case_subm_conv3d_bias_relu")
+    summary["spconv_311"] = export_spconv_311()
     summary["sparse_to_dense"] = export_sparse_to_dense()
     summary["mini_chain"] = export_mini_chain()
 

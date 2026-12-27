@@ -17,7 +17,7 @@
         "name": "features",
         "dtype": "FLOAT",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -25,7 +25,7 @@
         "name": "indices",
         "dtype": "INT32",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -46,7 +46,7 @@
         "name": "out_features",
         "dtype": "FLOAT",
         "dims": [
-          "SubMConv3dout_features_dim_0",
+          "num_out_voxels",
           "SubMConv3dout_features_dim_1"
         ]
       },
@@ -54,7 +54,7 @@
         "name": "out_indices",
         "dtype": "INT32",
         "dims": [
-          "SubMConv3dout_indices_dim_0",
+          "num_out_voxels",
           "SubMConv3dout_indices_dim_1"
         ]
       }
@@ -124,7 +124,7 @@
         "name": "features",
         "dtype": "FLOAT",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -132,7 +132,7 @@
         "name": "indices",
         "dtype": "INT32",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -153,7 +153,7 @@
         "name": "out_features",
         "dtype": "FLOAT",
         "dims": [
-          "SparseConv3dout_features_dim_0",
+          "num_out_voxels",
           "SparseConv3dout_features_dim_1"
         ]
       },
@@ -161,7 +161,7 @@
         "name": "out_indices",
         "dtype": "INT32",
         "dims": [
-          "SparseConv3dout_indices_dim_0",
+          "num_out_voxels",
           "SparseConv3dout_indices_dim_1"
         ]
       }
@@ -231,7 +231,7 @@
         "name": "features",
         "dtype": "FLOAT",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -239,7 +239,7 @@
         "name": "indices",
         "dtype": "INT32",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -267,7 +267,7 @@
         "name": "out_features",
         "dtype": "FLOAT",
         "dims": [
-          "SubMConv3dout_features_dim_0",
+          "num_out_voxels",
           "SubMConv3dout_features_dim_1"
         ]
       },
@@ -275,7 +275,7 @@
         "name": "out_indices",
         "dtype": "INT32",
         "dims": [
-          "SubMConv3dout_indices_dim_0",
+          "num_out_voxels",
           "SubMConv3dout_indices_dim_1"
         ]
       }
@@ -328,6 +328,113 @@
       }
     ]
   },
+  "spconv_311": {
+    "file": "models/spconv_311.onnx",
+    "ir_version": 8,
+    "opsets": [
+      [
+        "ai.onnx",
+        17
+      ],
+      [
+        "spconv_custom",
+        1
+      ]
+    ],
+    "inputs": [
+      {
+        "name": "features",
+        "dtype": "FLOAT",
+        "dims": [
+          "num_voxels",
+          4
+        ]
+      },
+      {
+        "name": "indices",
+        "dtype": "INT32",
+        "dims": [
+          "num_voxels",
+          4
+        ]
+      },
+      {
+        "name": "weight",
+        "dtype": "FLOAT",
+        "dims": [
+          8,
+          3,
+          1,
+          1,
+          4
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out_features",
+        "dtype": "FLOAT",
+        "dims": [
+          "num_out_voxels",
+          "SparseConv3dout_features_dim_1"
+        ]
+      },
+      {
+        "name": "out_indices",
+        "dtype": "INT32",
+        "dims": [
+          "num_out_voxels",
+          "SparseConv3dout_indices_dim_1"
+        ]
+      }
+    ],
+    "initializers": [],
+    "nodes": [
+      {
+        "domain": "spconv_custom",
+        "op_type": "SparseConv3d",
+        "inputs": [
+          "features",
+          "indices",
+          "weight"
+        ],
+        "outputs": [
+          "out_features",
+          "out_indices"
+        ],
+        "attrs": {
+          "activation": "None",
+          "algo": 0,
+          "dilation": [
+            1,
+            1,
+            1
+          ],
+          "has_bias": 0,
+          "kernel_size": [
+            3,
+            1,
+            1
+          ],
+          "padding": [
+            1,
+            0,
+            0
+          ],
+          "spatial_shape": [
+            10,
+            10,
+            10
+          ],
+          "stride": [
+            2,
+            1,
+            1
+          ]
+        }
+      }
+    ]
+  },
   "sparse_to_dense": {
     "file": "models/sparse_to_dense.onnx",
     "ir_version": 8,
@@ -346,7 +453,7 @@
         "name": "features",
         "dtype": "FLOAT",
         "dims": [
-          64,
+          "num_voxels",
           8
         ]
       },
@@ -354,7 +461,7 @@
         "name": "indices",
         "dtype": "INT32",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       }
@@ -413,7 +520,7 @@
         "name": "features",
         "dtype": "FLOAT",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       },
@@ -421,7 +528,7 @@
         "name": "indices",
         "dtype": "INT32",
         "dims": [
-          64,
+          "num_voxels",
           4
         ]
       }

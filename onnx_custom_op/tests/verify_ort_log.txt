@@ -10,7 +10,8 @@ onnx_root = D:\D_Docments\Project_House\Spconv_Build\Spconv-Windows-System-cpp-T
 ort_dll   = D:\D_Docments\Project_House\Spconv_Build\Spconv-Windows-System-cpp-TensorRT-sdk\onnx_custom_op\build\bin\ort_spconv_ops.dll
 ORT API version: 18
 ORT providers: TensorrtExecutionProvider, CUDAExecutionProvider, CPUExecutionProvider
-=== test test_subm (subm.onnx, subm) ===
+=== test test_subm (subm.onnx) ===
+N=64, C_in=4, C_out=8, kernel=[3,3,3], KV=27
 out_features shape: [64,8], out_indices shape: [64,4]
 max_abs_diff  = 0
 mean_abs_diff = 0
@@ -19,7 +20,8 @@ ref_out[0..3] = -0.322425842, 0.0794751868, -0.0281609744, -0.0592146367
 out_indices mismatches = 0 (total 256 ints)
 [PASS] test_subm
 
-=== test test_spconv_s2 (spconv_s2.onnx, spconv_s2) ===
+=== test test_spconv_s2 (spconv_s2.onnx) ===
+N=64, C_in=4, C_out=8, kernel=[3,3,3], KV=27
 out_features shape: [92,8], out_indices shape: [92,4]
 max_abs_diff  = 0
 mean_abs_diff = 0
@@ -28,7 +30,8 @@ ref_out[0..3] = 0.103486784, -0.0109331282, 0.249705881, 0.111291796
 out_indices mismatches = 0 (total 368 ints)
 [PASS] test_spconv_s2
 
-=== test test_bias_relu (bias_relu.onnx, bias_relu) ===
+=== test test_bias_relu (bias_relu.onnx) ===
+N=64, C_in=4, C_out=8, kernel=[3,3,3], KV=27
 out_features shape: [64,8], out_indices shape: [64,4]
 max_abs_diff  = 0
 mean_abs_diff = 0
@@ -36,6 +39,16 @@ cpp_out[0..3] = 0.472624481, 0.0710424259, 0.0622704364, 0
 ref_out[0..3] = 0.472624481, 0.0710424259, 0.0622704364, 0
 out_indices mismatches = 0 (total 256 ints)
 [PASS] test_bias_relu
+
+=== test test_spconv_311 (spconv_311.onnx) ===
+N=64, C_in=4, C_out=8, kernel=[3,1,1], KV=3
+out_features shape: [84,8], out_indices shape: [84,4]
+max_abs_diff  = 0
+mean_abs_diff = 0
+cpp_out[0..3] = -0.443472236, -0.344136178, 0.222521305, -0.470206648
+ref_out[0..3] = -0.443472236, -0.344136178, 0.222521305, -0.470206648
+out_indices mismatches = 0 (total 336 ints)
+[PASS] test_spconv_311
 
 === test test_sparse_to_dense (sparse_to_dense.onnx) ===
 dense shape: [1,8,10,10,10]
@@ -45,7 +58,8 @@ cpp_out[0..3] = 0, 0, 0, 0
 ref_out[0..3] = 0, 0, 0, 0
 [PASS] test_sparse_to_dense
 
-=== test test_mini_chain (mini_chain.onnx) ===
+=== test test_mini_chain (mini_chain.onnx, mini_chain, expected N=64) ===
+N=64, C_in=4
 dense shape: [1,8,5,5,5]
 max_abs_diff  = 0
 mean_abs_diff = 0
@@ -53,8 +67,17 @@ cpp_out[0..3] = 0, 0.00939962827, 0, 0
 ref_out[0..3] = 0, 0.00939962827, 0, 0
 [PASS] test_mini_chain
 
-=== summary: 5 passed, 0 failed ===
-[ALL PASS] 5/5 ORT bare spconv tests passed.
+=== test test_dynamic_n (mini_chain.onnx, mini_chain_dynN, expected N=128) ===
+N=128, C_in=4
+dense shape: [1,8,5,5,5]
+max_abs_diff  = 0
+mean_abs_diff = 0
+cpp_out[0..3] = 0.0163497292, 0.00887860265, 0, 0.0392770804
+ref_out[0..3] = 0.0163497292, 0.00887860265, 0, 0.0392770804
+[PASS] test_dynamic_n
+
+=== summary: 7 passed, 0 failed ===
+[ALL PASS] 7/7 ORT bare spconv tests passed.
 exit_code=0
 
 [ALL PASS] ONNX Runtime custom-op verification passed.

@@ -141,11 +141,15 @@ RTX 50 系列（`sm_120`）需要 CUDA 12.8+。
   - `SparseConv3d(features, indices, weight, [bias]) -> (out_features, out_indices)`
   - `SparseToDense(features, indices) -> dense`
 - **已导出的示例模型**：`subm.onnx`、`spconv_s2.onnx`、`bias_relu.onnx`、
+  `spconv_311.onnx`（`kernel_size=(3,1,1), stride=(2,1,1), padding=(1,0,0)`）、
   `sparse_to_dense.onnx`、`mini_chain.onnx`
   （`SubMConv3d -> SparseConv3d(s=2) -> SubMConv3d(+bias+ReLU) -> SparseToDense`）
+- **支持动态体素数量 `N`**（`dynamic_axes`：`num_voxels` / `num_out_voxels`）
+  以及**非对称跨尺度稀疏卷积**；同一个 `mini_chain.onnx` 可分别以 N=64 和
+  N=128 运行。
 - **纯 C++ 验证**：`onnx_custom_op/tests/test_ort_cpp.cpp` 通过
   `SessionOptions::RegisterCustomOpsLibrary` 加载 `ort_spconv_ops.dll`，使用
-  `CUDAExecutionProvider` 运行并与 PyTorch 参考结果比对。实测 **5/5 PASS，
+  `CUDAExecutionProvider` 运行并与 PyTorch 参考结果比对。实测 **7/7 PASS，
   `max_abs_diff = 0`**，`spconv_s2` 输出索引 368/368 完全一致；日志见
   [onnx_custom_op/tests/verify_ort_log.txt](onnx_custom_op/tests/verify_ort_log.txt)。
 

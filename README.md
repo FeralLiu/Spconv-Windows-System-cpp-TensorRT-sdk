@@ -148,12 +148,16 @@ prebuilt bare `spconv.dll` (no `spconv.dll` recompilation needed).
   - `SparseConv3d(features, indices, weight, [bias]) -> (out_features, out_indices)`
   - `SparseToDense(features, indices) -> dense`
 - **Exported example models**: `subm.onnx`, `spconv_s2.onnx`, `bias_relu.onnx`,
+  `spconv_311.onnx` (`kernel_size=(3,1,1), stride=(2,1,1), padding=(1,0,0)`),
   `sparse_to_dense.onnx`, `mini_chain.onnx`
   (`SubMConv3d -> SparseConv3d(s=2) -> SubMConv3d(+bias+ReLU) -> SparseToDense`).
+- **Dynamic voxel count `N`** (`dynamic_axes`: `num_voxels` /
+  `num_out_voxels`) and **asymmetric cross-scale conv** are supported; the
+  same `mini_chain.onnx` runs with N=64 and N=128.
 - **Pure C++ verification**: `onnx_custom_op/tests/test_ort_cpp.cpp` loads
   `ort_spconv_ops.dll` with `SessionOptions::RegisterCustomOpsLibrary`, runs
   with `CUDAExecutionProvider` and compares against PyTorch references.
-  Result: **5/5 PASS, `max_abs_diff = 0`**, `spconv_s2` indices 368/368 exact;
+  Result: **7/7 PASS, `max_abs_diff = 0`**, `spconv_s2` indices 368/368 exact;
   log at [onnx_custom_op/tests/verify_ort_log.txt](onnx_custom_op/tests/verify_ort_log.txt).
 
 Requirements for the ONNX plugin: **ONNX Runtime GPU 1.18.0** (CUDA 11.8),

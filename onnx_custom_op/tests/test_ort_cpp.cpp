@@ -113,6 +113,15 @@ void print_result(const std::string& name, bool pass) {
     std::cout << std::endl;
 }
 
+fs::path resolve_sample_case_dir(const fs::path& root,
+                                 const std::string& case_name) {
+    fs::path p = root / "sample_data" / case_name;
+    if (!fs::exists(p)) {
+        p = root / ".." / "sample_data" / case_name;
+    }
+    return p;
+}
+
 // ----------------------------------------------------------------------------
 // Common runner
 // ----------------------------------------------------------------------------
@@ -170,14 +179,11 @@ void check_output_shape(const std::string& what,
 bool test_conv_case(Ort::Env& env, TestSummary& summary,
                     const fs::path& dll_path, const fs::path& root,
                     const std::string& name, const std::string& model_file,
-                    const std::string& sample_case, bool has_bias) {
-    std::cout << "=== test " << name << " (" << model_file << ", "
-              << sample_case << ") ===" << std::endl;
+                    const fs::path& data_dir, bool has_bias,
+                    int64_t kD, int64_t kH, int64_t kW) {
+    std::cout << "=== test " << name << " (" << model_file << ") ===" << std::endl;
     try {
-        fs::path sample_dir = root / "sample_data" / sample_case;
-        if (!fs::exists(sample_dir)) {
-            sample_dir = root / ".." / "sample_data" / sample_case;
-        }
+        const fs::path sample_dir = data_dir;
         const auto in_feat = read_bin<float>(sample_dir / "in_feat.bin");
         const auto in_idx = read_bin<int32_t>(sample_dir / "in_idx.bin");
         const auto weight = read_bin<float>(sample_dir / "weight.bin");
@@ -195,8 +201,8 @@ bool test_conv_case(Ort::Env& env, TestSummary& summary,
             throw std::runtime_error("in_feat.bin size mismatch");
         }
         const int64_t C_in = static_cast<int64_t>(in_feat.size() / N);
-        const int64_t KV = 27;
-        if (weight.size() % static_cast<size_t>(KV * C_in) != 0) {
+        const int64_t KV = kD * kH * kW;
+        if (KV <= 0 || weight.size() % static_cast<size_t>(KV * C_in) != 0) {
             throw std::runtime_error("weight.bin size mismatch");
         }
         const int64_t C_out = static_cast<int64_t>(weight.size() / (KV * C_in));
@@ -204,9 +210,15 @@ bool test_conv_case(Ort::Env& env, TestSummary& summary,
             throw std::runtime_error("ref_out.bin size mismatch");
         }
         const int64_t ref_rows = static_cast<int64_t>(ref_out.size() / C_out);
+        if (ref_idx.size() != static_cast<size_t>(ref_rows) * 4) {
+            throw std::runtime_error("ref_out_idx.bin size mismatch");
+        }
         if (has_bias && static_cast<int64_t>(bias.size()) != C_out) {
             throw std::runtime_error("bias.bin size mismatch");
         }
+        std::cout << "N=" << N << ", C_in=" << C_in << ", C_out=" << C_out
+                  << ", kernel=[" << kD << "," << kH << "," << kW << "]"
+                  << ", KV=" << KV << std::endl;
 
         Ort::SessionOptions opts;
         opts.SetIntraOpNumThreads(1);
@@ -221,7 +233,7 @@ bool test_conv_case(Ort::Env& env, TestSummary& summary,
         const auto mem = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
         const int64_t feat_shape[2] = {N, C_in};
         const int64_t idx_shape[2] = {N, 4};
-        const int64_t w_shape[5] = {C_out, 3, 3, 3, C_in};
+        const int64_t w_shape[5] = {C_out, kD, kH, kW, C_in};
 
         std::vector<float> feat_copy = in_feat;
         std::vector<int32_t> idx_copy = in_idx;
@@ -353,16 +365,23 @@ bool test_sparse_to_dense(Ort::Env& env, TestSummary& summary,
 // Test 5: mini chain
 // ----------------------------------------------------------------------------
 bool test_mini_chain(Ort::Env& env, TestSummary& summary,
-                     const fs::path& dll_path, const fs::path& root) {
-    const std::string name = "test_mini_chain";
-    std::cout << "=== test " << name << " (mini_chain.onnx) ===" << std::endl;
+                     const fs::path& dll_path, const fs::path& root,
+                     const std::string& name, const std::string& file_prefix,
+                     int64_t expected_n) {
+    std::cout << "=== test " << name << " (mini_chain.onnx, "
+              << file_prefix << ", expected N=" << expected_n << ") ===" << std::endl;
     try {
         const fs::path data_dir = root / "test_data";
-        const auto in_feat = read_bin<float>(data_dir / "mini_chain_in_feat.bin");
-        const auto in_idx = read_bin<int32_t>(data_dir / "mini_chain_in_idx.bin");
-        const auto ref_dense = read_bin<float>(data_dir / "mini_chain_ref_dense.bin");
+        const auto in_feat = read_bin<float>(data_dir / (file_prefix + "_in_feat.bin"));
+        const auto in_idx = read_bin<int32_t>(data_dir / (file_prefix + "_in_idx.bin"));
+        const auto ref_dense = read_bin<float>(data_dir / (file_prefix + "_ref_dense.bin"));
         const int64_t N = static_cast<int64_t>(in_idx.size() / 4);
+        if (N != expected_n) {
+            throw std::runtime_error("unexpected input N=" + std::to_string(N) +
+                                     " expected " + std::to_string(expected_n));
+        }
         const int64_t C_in = static_cast<int64_t>(in_feat.size() / N);
+        std::cout << "N=" << N << ", C_in=" << C_in << std::endl;
 
         Ort::SessionOptions opts;
         opts.SetIntraOpNumThreads(1);
@@ -439,18 +458,23 @@ int main(int argc, char** argv) {
         Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "spconv_ort_test");
         TestSummary summary;
         test_conv_case(env, summary, dll_path, root, "test_subm", "subm.onnx",
-                       "subm", false);
+                       resolve_sample_case_dir(root, "subm"), false, 3, 3, 3);
         test_conv_case(env, summary, dll_path, root, "test_spconv_s2", "spconv_s2.onnx",
-                       "spconv_s2", false);
+                       resolve_sample_case_dir(root, "spconv_s2"), false, 3, 3, 3);
         test_conv_case(env, summary, dll_path, root, "test_bias_relu", "bias_relu.onnx",
-                       "bias_relu", true);
+                       resolve_sample_case_dir(root, "bias_relu"), true, 3, 3, 3);
+        test_conv_case(env, summary, dll_path, root, "test_spconv_311", "spconv_311.onnx",
+                       root / "test_data" / "spconv_311", false, 3, 1, 1);
         test_sparse_to_dense(env, summary, dll_path, root);
-        test_mini_chain(env, summary, dll_path, root);
+        test_mini_chain(env, summary, dll_path, root, "test_mini_chain",
+                        "mini_chain", 64);
+        test_mini_chain(env, summary, dll_path, root, "test_dynamic_n",
+                        "mini_chain_dynN", 128);
 
         std::cout << "=== summary: " << summary.passed << " passed, "
                   << summary.failed << " failed ===" << std::endl;
-        if (summary.failed == 0 && summary.passed == 5) {
-            std::cout << "[ALL PASS] 5/5 ORT bare spconv tests passed." << std::endl;
+        if (summary.failed == 0 && summary.passed == 7) {
+            std::cout << "[ALL PASS] 7/7 ORT bare spconv tests passed." << std::endl;
             return 0;
         }
         std::cout << "[FAILED] Some ORT tests failed." << std::endl;

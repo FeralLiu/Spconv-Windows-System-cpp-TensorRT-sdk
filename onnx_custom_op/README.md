@@ -26,13 +26,14 @@ onnx_custom_op/
 │   ├── subm.onnx                  spconv_custom::SubMConv3d
 │   ├── spconv_s2.onnx             spconv_custom::SparseConv3d (stride=2)
 │   ├── bias_relu.onnx             spconv_custom::SubMConv3d + bias + ReLU
+│   ├── spconv_311.onnx            spconv_custom::SparseConv3d k=(3,1,1) s=(2,1,1) p=(1,0,0)
 │   ├── sparse_to_dense.onnx       spconv_custom::SparseToDense
 │   └── mini_chain.onnx            SubM -> SparseConv(s=2) -> SubM(+bias+ReLU) -> SparseToDense
 ├── src/
 │   ├── ort_spconv_ops.cpp         Ort::CustomOpBase registrations + spconv runner
 │   ├── sparse_to_dense.cu         CUDA scatter kernel (zero init + bounds check)
 │   └── sparse_to_dense.h
-├── test_data/                     reference .bin for SparseToDense + mini chain
+├── test_data/                     reference data (SparseToDense, mini chain, N=128 dynamic-N, spconv_311/)
 └── tests/
     ├── test_ort_cpp.cpp           pure C++ ORT CUDA EP verification demo
     ├── run_verify_ort.bat         one-click build + run (log -> verify_ort_log.txt)
@@ -80,9 +81,9 @@ Attributes:
 | Attribute | Type | Description |
 | :--- | :--- | :--- |
 | `spatial_shape` | int64[3] | Input spatial shape `[D, H, W]` |
-| `kernel_size` | int64[3] | Kernel size (currently `[K,K,K]` tested) |
-| `stride` | int64[3] | Stride (`[1,1,1]` SubM, `[2,2,2]` strided test) |
-| `padding` | int64[3] | Padding |
+| `kernel_size` | int64[3] | Kernel size (`[K,K,K]` and asymmetric `[3,1,1]` tested) |
+| `stride` | int64[3] | Stride (`[1,1,1]` SubM, `[2,2,2]` and `[2,1,1]` strided tests) |
+| `padding` | int64[3] | Padding (`[1,1,1]` and asymmetric `[1,0,0]` tested) |
 | `dilation` | int64[3] | Dilation |
 | `algo` | int64 | Must be `0` (Native; bare DLL supports only Native) |
 | `has_bias` | int64 | `1` if the 4th optional `bias` input is present |
@@ -91,6 +92,14 @@ Attributes:
 
 Notes:
 
+- **Dynamic voxel count `N`**: all exported models mark the input dim 0 as
+  `num_voxels` (`dynamic_axes`), and the conv outputs use `num_out_voxels`.
+  The same `mini_chain.onnx` runs with both N=64 and N=128; the plugin reads
+  `N`, kernel sizes, strides, paddings, dilations and `num_act_out` at runtime
+  (no hard-coded `3x3x3`, `KV=27` or fixed voxel count).
+- **Asymmetric cross-scale conv**: `spconv_311.onnx` exercises
+  `kernel_size=(3,1,1), stride=(2,1,1), padding=(1,0,0)` (CenterPoint/BEVFusion
+  `conv_out` style).
 - `out_features` / `out_indices` have data-dependent shapes (`N_out` is only
   known after `get_indice_pairs` in `Compute`); the ONNX models leave these
   output dimensions symbolic and the kernel allocates exact shapes via
@@ -167,10 +176,12 @@ onnx_custom_op\tests\run_verify_ort.bat
 | `test_subm` | `subm.onnx` | `[64,8]`, `[64,4]` | `0` | `0` | 0 / 256 mismatches | **PASS** |
 | `test_spconv_s2` | `spconv_s2.onnx` | `[92,8]`, `[92,4]` | `0` | `0` | 0 / 368 mismatches | **PASS** |
 | `test_bias_relu` | `bias_relu.onnx` | `[64,8]`, `[64,4]` | `0` | `0` | 0 / 256 mismatches | **PASS** |
+| `test_spconv_311` | `spconv_311.onnx` (k=3,1,1 s=2,1,1 p=1,0,0) | `[84,8]`, `[84,4]` | `0` | `0` | 0 / 336 mismatches | **PASS** |
 | `test_sparse_to_dense` | `sparse_to_dense.onnx` | `[1,8,10,10,10]` | `0` | `0` | — | **PASS** |
-| `test_mini_chain` | `mini_chain.onnx` | `[1,8,5,5,5]` | `0` | `0` | — | **PASS** |
+| `test_mini_chain` | `mini_chain.onnx` (N=64) | `[1,8,5,5,5]` | `0` | `0` | — | **PASS** |
+| `test_dynamic_n` | `mini_chain.onnx` (N=128, dynamic_axes) | `[1,8,5,5,5]` | `0` | `0` | — | **PASS** |
 
-Full log: [tests/verify_ort_log.txt](tests/verify_ort_log.txt).
+Summary: **7/7 PASS**. Full log: [tests/verify_ort_log.txt](tests/verify_ort_log.txt).
 All comparisons use the strict `< 1e-4f` tolerance; all results are bit-exact
 in this run.
 

@@ -1,0 +1,57 @@
+{
+  "name": "spconv_311",
+  "subm": false,
+  "stride": [
+    2,
+    1,
+    1
+  ],
+  "padding": [
+    1,
+    0,
+    0
+  ],
+  "dilation": [
+    1,
+    1,
+    1
+  ],
+  "bias": false,
+  "activation": "None",
+  "spatial_shape": [
+    10,
+    10,
+    10
+  ],
+  "batch_size": 1,
+  "num_voxels": 64,
+  "in_channels": 4,
+  "out_channels": 8,
+  "kernel_size": [
+    3,
+    1,
+    1
+  ],
+  "weight_layout": "KRSC",
+  "weight_shape": [
+    8,
+    3,
+    1,
+    1,
+    4
+  ],
+  "out_shape": [
+    84,
+    8
+  ],
+  "out_indices_shape": [
+    84,
+    4
+  ],
+  "first4": [
+    -0.4434722363948822,
+    -0.34413617849349976,
+    0.22252130508422852,
+    -0.4702066481113434
+  ]
+}

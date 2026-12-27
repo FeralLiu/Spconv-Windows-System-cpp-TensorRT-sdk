@@ -23,13 +23,14 @@ onnx_custom_op/
 │   ├── subm.onnx                  spconv_custom::SubMConv3d
 │   ├── spconv_s2.onnx             spconv_custom::SparseConv3d (stride=2)
 │   ├── bias_relu.onnx             spconv_custom::SubMConv3d + bias + ReLU
+│   ├── spconv_311.onnx            spconv_custom::SparseConv3d k=(3,1,1) s=(2,1,1) p=(1,0,0)
 │   ├── sparse_to_dense.onnx       spconv_custom::SparseToDense
 │   └── mini_chain.onnx            SubM -> SparseConv(s=2) -> SubM(+bias+ReLU) -> SparseToDense
 ├── src/
 │   ├── ort_spconv_ops.cpp         Ort::CustomOpBase 注册 + spconv 调用
 │   ├── sparse_to_dense.cu         CUDA scatter kernel（零初始化 + 越界检查）
 │   └── sparse_to_dense.h
-├── test_data/                     SparseToDense 与迷你串联图的参考数据 .bin
+├── test_data/                     参考数据（SparseToDense、迷你串联图、N=128 动态 N、spconv_311/）
 └── tests/
     ├── test_ort_cpp.cpp           纯 C++ ORT CUDA EP 验证程序
     ├── run_verify_ort.bat         一键编译并运行（日志 -> verify_ort_log.txt）
@@ -77,9 +78,9 @@ SparseToDense(features, indices)                -> dense
 | 属性 | 类型 | 说明 |
 | :--- | :--- | :--- |
 | `spatial_shape` | int64[3] | 输入空间形状 `[D, H, W]` |
-| `kernel_size` | int64[3] | 卷积核大小（当前验证 `[K,K,K]`） |
-| `stride` | int64[3] | 步长（SubM `[1,1,1]`，下采样测试 `[2,2,2]`） |
-| `padding` | int64[3] | Padding |
+| `kernel_size` | int64[3] | 卷积核大小（已验证 `[K,K,K]` 及非对称 `[3,1,1]`） |
+| `stride` | int64[3] | 步长（SubM `[1,1,1]`，下采样测试 `[2,2,2]`、`[2,1,1]`） |
+| `padding` | int64[3] | Padding（已验证 `[1,1,1]` 及非对称 `[1,0,0]`） |
 | `dilation` | int64[3] | Dilation |
 | `algo` | int64 | 必须为 `0`（Native，裸 DLL 仅支持 Native） |
 | `has_bias` | int64 | `1` 表示第 4 个可选输入 `bias` 存在 |
@@ -88,6 +89,14 @@ SparseToDense(features, indices)                -> dense
 
 说明：
 
+- **动态体素数量 `N`**：所有导出模型均通过 `dynamic_axes` 将输入第 0 维标为
+  `num_voxels`，卷积输出第 0 维标为 `num_out_voxels`。同一个 `mini_chain.onnx`
+  可分别以 N=64 与 N=128 推理；插件在运行时读取 `N`、kernel_size、stride、
+  padding、dilation 与 `num_act_out`，源码中没有写死的 `3x3x3`、`KV=27`
+  或固定体素数。
+- **非对称跨尺度卷积**：`spconv_311.onnx` 验证
+  `kernel_size=(3,1,1), stride=(2,1,1), padding=(1,0,0)`（CenterPoint/BEVFusion
+  `conv_out` 常见配置）。
 - `out_features` / `out_indices` 输出尺寸依赖数据（strided 卷积的 `N_out`
   在 `Compute` 内调用 `get_indice_pairs` 后才知道）；ONNX 图中输出维度保持
   符号维，kernel 在运行时通过 `KernelContext::GetOutput` 分配精确形状。
@@ -161,10 +170,12 @@ onnx_custom_op\tests\run_verify_ort.bat
 | `test_subm` | `subm.onnx` | `[64,8]`，`[64,4]` | `0` | `0` | 0 / 256 不一致 | **PASS** |
 | `test_spconv_s2` | `spconv_s2.onnx` | `[92,8]`，`[92,4]` | `0` | `0` | 0 / 368 不一致 | **PASS** |
 | `test_bias_relu` | `bias_relu.onnx` | `[64,8]`，`[64,4]` | `0` | `0` | 0 / 256 不一致 | **PASS** |
+| `test_spconv_311` | `spconv_311.onnx`（k=3,1,1 s=2,1,1 p=1,0,0） | `[84,8]`，`[84,4]` | `0` | `0` | 0 / 336 不一致 | **PASS** |
 | `test_sparse_to_dense` | `sparse_to_dense.onnx` | `[1,8,10,10,10]` | `0` | `0` | — | **PASS** |
-| `test_mini_chain` | `mini_chain.onnx` | `[1,8,5,5,5]` | `0` | `0` | — | **PASS** |
+| `test_mini_chain` | `mini_chain.onnx`（N=64） | `[1,8,5,5,5]` | `0` | `0` | — | **PASS** |
+| `test_dynamic_n` | `mini_chain.onnx`（N=128，dynamic_axes） | `[1,8,5,5,5]` | `0` | `0` | — | **PASS** |
 
-完整日志：[tests/verify_ort_log.txt](tests/verify_ort_log.txt)。
+汇总：**7/7 PASS**。完整日志：[tests/verify_ort_log.txt](tests/verify_ort_log.txt)。
 所有浮点断言阈值为 `< 1e-4f`，本次实测全部逐比特一致。
 
 ## 实现要点 / 踩坑记录
